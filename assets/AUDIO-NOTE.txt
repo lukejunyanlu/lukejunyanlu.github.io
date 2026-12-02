@@ -1,0 +1,5 @@
+After hours — original ambient sketch
+Generated for this studio from sine-wave synthesis, an original note sequence,
+and a short stereo delay. No third-party recordings, samples, or music services.
+40 seconds, stereo PCM, 22.05 kHz. Looping playback is user initiated.
+Reproducible source: scripts/make-audio.py in the project source repository.
