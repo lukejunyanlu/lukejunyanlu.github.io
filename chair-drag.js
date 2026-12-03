@@ -3,7 +3,7 @@ import * as THREE from 'three';
 // Screen-relative movement avoids the near-horizon ray/plane singularity.
 // A critically damped follow and friction give the casters weight. Every input
 // shares the same collision constraints; reduced motion removes the inertia.
-export function createChairDrag({canvas,camera,controls,chair,home,hitTest,onMode,onMoved,onStart,onClick,reducedMotion=false}){
+export function createChairDrag({canvas,camera,controls,chair,home,hitTest,onMode,onMoved,onStart,onClick,clickData,reducedMotion=false}){
   let selected=false,drag=null,blocked=false,reduced=!!reducedMotion;
   const touches=new Set(),goal=chair.position.clone(),velocity=new THREE.Vector3();
   const bounds={x:[-2.99,2.99],z:[-2.05,2.15]};
@@ -32,7 +32,7 @@ export function createChairDrag({canvas,camera,controls,chair,home,hitTest,onMod
     if(!drag)return;const old=drag;drag=null;
     if(cancel||reduced||!old.moved)stop();else{velocity.clampLength(0,maxReleaseSpeed);goal.copy(chair.position);}
     if(canvas.hasPointerCapture(old.id))canvas.releasePointerCapture(old.id);
-    controls.enabled=!blocked;canvas.style.cursor='grab';if(old.moved)onMoved();else if(!cancel)onClick?.();
+    controls.enabled=!blocked;canvas.style.cursor='grab';if(old.moved)onMoved();else if(!cancel)onClick?.(old.click);
   }
   function down(e){
     touches.add(e.pointerId);
@@ -45,7 +45,7 @@ export function createChairDrag({canvas,camera,controls,chair,home,hitTest,onMod
     const right=new THREE.Vector3(toward.z,0,-toward.x),r=canvas.getBoundingClientRect();
     const grab=chair.position.clone();grab.y=.9;
     const units=2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*camera.position.distanceTo(grab)/r.height;
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,right,toward,units,moved:false};
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,right,toward,units,moved:false,click:clickData?.(e)};
     canvas.setPointerCapture(e.pointerId);canvas.focus({preventScroll:true});canvas.style.cursor='grabbing';
   }
   function moving(e){

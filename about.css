@@ -1,0 +1,68 @@
+html{scroll-behavior:smooth}
+.site-header{position:fixed;z-index:20;height:82px;background:linear-gradient(#16272eed,#16272e80,transparent)}
+.header-identity{display:flex;flex-direction:column;align-items:flex-start;gap:0}
+.identity-line{display:flex;align-items:center;gap:18px}
+.about-nav{display:inline-flex;align-items:center;min-height:44px;font-size:12px;color:#ecd1a4;text-decoration:none;border-bottom:1px solid transparent}
+.about-nav:hover,.about-nav[aria-current=location]{border-bottom-color:#d6b786}
+.header-role{font-size:10px;letter-spacing:.03em;color:#c1c9c2;margin-left:37px}
+.studio-scroll-track{position:relative;--about-progress:0}
+.studio-scroll-track .studio{position:sticky;top:0;height:100svh;min-height:600px}
+.studio-scroll-track #stage{transform-origin:0 50%;transform:translateX(calc(-4vw * var(--about-progress))) scale(calc(1 - .45 * var(--about-progress)));will-change:transform}
+.about-scroll-cue{position:absolute;left:50%;bottom:73px;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:12px;min-height:44px;padding:0 16px;border:1px solid #d8c09755;border-radius:24px;background:#172a2ecc;color:#e5cfaa;text-decoration:none;font-size:11px;letter-spacing:.03em}
+.about-scroll-cue:hover{background:#253e3ce8}
+.studio .scene-help{bottom:118px;font-size:9px}
+.about-view .about-scroll-cue,.about-view .studio .scene-help{opacity:0;pointer-events:none}
+.about-view .studio .scene-toolbar{right:auto;left:24px;bottom:82px;transform:none}
+.touch-scroll-strip{display:none}
+.about-section{position:relative;z-index:7;margin-left:55%;width:45%;min-height:100svh;padding:105px 5vw 70px 0;scroll-margin-top:0;transform:translateX(calc(65px * (1 - var(--about-progress))));opacity:calc(.25 + .75 * var(--about-progress));}
+.about-card{max-width:650px;padding:26px 0 0;border-top:1px solid #c7cbb336}
+.about-eyebrow{font:10px/1.4 system-ui;letter-spacing:.2em;color:#cfb989;margin:0 0 28px}
+.about-profile{display:grid;grid-template-columns:112px minmax(0,1fr);gap:24px;align-items:center}
+.about-portrait{position:relative;display:block;aspect-ratio:946/1024;border-radius:10px;overflow:hidden;background:#435b53;border:1px solid #b6bda755;color:#ead8b7;text-decoration:none}
+.portrait-initials{display:grid;place-items:center;position:absolute;inset:0;font:34px/1 Georgia,serif}
+.about-portrait img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0;opacity:0}
+.about-portrait.portrait-loaded img{opacity:1}
+.portrait-unavailable{outline:1px solid #ccb99144}
+#about-title{font:normal clamp(30px,3vw,44px)/1.05 Georgia,serif;color:#f0e4cc;margin:0 0 13px}
+#about-title:focus{outline:0}
+.about-role{font-size:13px;line-height:1.6;color:#ead4ad;margin:0 0 8px}
+.about-school{font-size:11px;line-height:1.7;color:#b5c5bc;margin:0}
+.about-school strong,.about-school span{display:block;font-weight:400}
+.about-intro{font-size:15px;line-height:1.9;color:#d1d7ca;margin:30px 0 15px}
+.about-email{display:inline-block;font-size:13px;color:#efd1a3;text-decoration-thickness:1px;text-underline-offset:5px;min-height:40px}
+.about-background,.about-teaching{margin-top:24px}
+.about-section h3{font-size:12px;font-weight:500;color:#e5d6b7;letter-spacing:.03em;margin:0 0 16px}
+.about-background ol{margin:0;padding:0;list-style:none}
+.about-background li{display:grid;grid-template-columns:96px 1fr;gap:20px;padding:13px 0;border-top:1px solid #bdd1c41c}
+.about-background li>span{font-size:10px;line-height:1.6;color:#c1b493}
+.about-background strong{font-size:12px;line-height:1.6;font-weight:400;color:#d5ddcf}
+.about-background p{font-size:11px;line-height:1.7;color:#abbdb4;margin:4px 0 0}
+.about-teaching p{font-size:12px;line-height:1.8;color:#b8c7bc;margin:0}
+.about-links{display:flex;flex-wrap:wrap;gap:9px;margin:26px 0 20px}
+.about-links a,.about-links button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 14px;border:1px solid #c9b88d55;border-radius:5px;background:#253b35;color:#e6d2ab;text-decoration:none;font-size:11px;line-height:1.4}
+.about-links a:hover,.about-links button:hover{background:#314d42}
+.about-source{font-size:9px;line-height:1.8;color:#82998b;margin:0}
+.about-source a{color:#a6b7a6;text-underline-offset:3px}
+.about-source span{display:block}
+.about-return{display:inline-flex;align-items:center;gap:12px;min-height:44px;margin-top:25px;color:#e4c89a;text-decoration:none;font-size:12px}
+body{overflow-x:clip}
+@media(min-width:761px) and (max-width:1100px){.site-header{padding:0 20px}.site-header nav{gap:20px}.identity-line{gap:12px}.brand-name{max-width:165px}.about-profile{grid-template-columns:84px 1fr;gap:16px}.about-section{margin-left:54%;width:46%;padding-right:30px}.about-background li{grid-template-columns:76px 1fr;gap:12px}.about-view .studio .scene-toolbar{left:18px}.studio .scene-help{display:none}}
+@media(max-width:760px){
+ .site-header{height:112px;padding:12px 16px 0;align-items:flex-start;background:linear-gradient(#172a30f5,#172a3088,transparent)}
+ .identity-line{gap:10px}.brand-name{font-size:10.5px;max-width:160px}.brand-mark{width:22px;height:22px}.brand{gap:7px}.about-nav{font-size:11px;min-height:38px}.header-role{margin-left:29px;font-size:9px}
+ .site-header nav{left:16px;right:16px;bottom:3px;gap:40px}.header-end{padding-top:8px}.language-switch button{font-size:10px}
+ .studio-scroll-track .studio{position:relative;height:100svh;min-height:680px}
+ .studio-scroll-track #stage{transform:none}
+ .about-scroll-cue{bottom:147px;font-size:11px;background:#172a2eeb;opacity:1!important;pointer-events:auto!important}
+ .studio .scene-help{display:none}
+ .touch-scroll-strip{display:flex;position:absolute;z-index:5;right:0;top:17%;height:58%;width:44px;align-items:center;justify-content:center;background:linear-gradient(90deg,transparent,#11262dc7);border-left:1px solid #c8cdbb26;touch-action:pan-y;color:#dfc79f;text-decoration:none}
+ .touch-scroll-strip span{writing-mode:vertical-rl;font-size:10px;letter-spacing:.07em;pointer-events:none}
+ .about-view .studio .scene-toolbar{left:50%;right:auto;bottom:22px;transform:translateX(-50%)}
+ .about-section{margin:0;width:100%;padding:90px 25px 50px;min-height:auto;transform:none;opacity:1}
+ .about-card{padding-top:25px}.about-profile{grid-template-columns:90px minmax(0,1fr);gap:20px}#about-title{font-size:34px}.about-role{font-size:12px}.about-school{font-size:10px}.about-intro{font-size:14px;margin-top:26px}.about-background li{grid-template-columns:85px 1fr;gap:16px}.about-teaching p{font-size:12px}
+}
+@media(max-width:360px){.identity-line{gap:6px}.brand-name{max-width:136px;font-size:10px}.site-header{padding-left:12px;padding-right:12px}.about-nav{font-size:10px}.about-section{padding-left:20px;padding-right:20px}.about-profile{grid-template-columns:76px 1fr;gap:16px}#about-title{font-size:30px}}
+.reduce-motion .studio-scroll-track .studio{position:relative}
+.reduce-motion .studio-scroll-track #stage{transform:none;will-change:auto}
+.reduce-motion .about-section{transform:none;opacity:1;margin:0 auto;width:min(760px,100%);padding:100px 32px 60px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
