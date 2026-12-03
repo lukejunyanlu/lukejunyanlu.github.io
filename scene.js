@@ -146,8 +146,6 @@ export function createStudio({ canvas, stage, onSelect, onAction, reducedMotion,
   box(.32,.018,.045,'#d9c7a8',-.45,1.415,.69,desk);
   const mouse=sphere(.1,'#c9bda8',.30,1.4,.55,desk);mouse.scale.set(.7,.38,1);
   const pad=box(.38,.012,.4,'#655978',.30,1.35,.55,desk);
-  const mug=cyl(.1,.08,.19,'#b1bdc0',-1.20,1.45,.69,desk);
-  const mugHandle=new THREE.Mesh(new THREE.TorusGeometry(.065,.017,6,12),mat('#b1bdc0'));mugHandle.position.set(-1.31,1.46,.69);desk.add(mugHandle);
   // Brass desk lamp and the warm pool beneath it.
   const lampModel=new THREE.Group();lampModel.position.set(.64,0,-.06);desk.add(lampModel);
   cyl(.2,.22,.055,'#b38b4e',1.18,1.38,-.16,lampModel);
@@ -195,16 +193,8 @@ export function createStudio({ canvas, stage, onSelect, onAction, reducedMotion,
   interactive('album',album);
   const drawerLabel=texture(256,48,(c,w,h)=>{c.fillStyle='#775337';c.fillRect(0,0,w,h);c.fillStyle='#d7bb8b';c.textAlign='center';c.font='19px monospace';c.fillText('SKETCHES',128,32);});
   planeTexture(.28,.05,drawerLabel,0,-.065,.026,drawers[2]);
-  // Compact near-field speakers point toward a seated listener at the desk.
-  const speakers=[];
-  for(const x of [-1.78,1.78]){
-    const speaker=new THREE.Group();speaker.position.set(x,1.34,-.58);speaker.rotation.y=Math.atan2(chairHome.x-(desk.position.x+x),chairHome.z-(desk.position.z-.58));desk.add(speaker);speakers.push(speaker);
-    box(.36,.55,.29,'#87633f',0,.275,0,speaker);box(.312,.505,.018,'#202522',0,.275,.154,speaker);
-    for(const [y,r] of [[.19,.096],[.407,.046]]){const cone=cyl(r,r*.94,.018,'#65675b',0,y,.173,speaker,compact?16:28);cone.rotation.x=Math.PI/2;const cap=sphere(r*.4,'#202923',0,y,.187,speaker);cap.scale.z=.24;}
-    box(.055,.01,.006,'#c2a877',0,.047,.168,speaker);interactive('music',speaker);
-  }
   // The original record player now rests on the left side of the desktop.
-  const stereo=new THREE.Group();stereo.position.set(-1.61,1.43,.15);stereo.scale.setScalar(.92);desk.add(stereo);
+  const stereo=new THREE.Group();stereo.position.set(-1.61,1.43,-.42);stereo.scale.setScalar(.92);desk.add(stereo);
   const player=new THREE.Group();stereo.add(player);
   box(1.13,.12,.65,'#182125',0,0,0,player,{roughness:.4});box(1.17,.045,.69,'#9b784f',0,-.075,0,player);
   const platter=new THREE.Group();platter.position.set(-.16,.08,0);player.add(platter);
@@ -214,8 +204,6 @@ export function createStudio({ canvas, stage, onSelect, onAction, reducedMotion,
   const arm=new THREE.Group();arm.position.set(.35,.1,-.18);player.add(arm);cyl(.05,.05,.06,'#aaa695',0,0,0,arm);rod([0,.04,0],[-.06,.07,.21],.014,'#c6bca8',arm);rod([-.06,.07,.21],[-.19,.05,.28],.014,'#c6bca8',arm);box(.045,.025,.08,'#292f31',-.2,.048,.29,arm);
   box(.035,.015,.035,'#b1a07c',.44,.07,.18,player);const playerLED=box(.023,.016,.008,'#6f4930',.45,0,.33,player,{emissive:'#f4b36e',emissiveIntensity:.25});
   interactive('music',stereo);
-  // Pinned notes remain on the quiet wall; the selected clock is on the desk.
-  for(let i=0;i<3;i++){const note=box(.23,.28,.008,['#bfae87','#9eaeaa','#bb9879'][i],-.92+i*.26,2.16+(i%2)*.1,-2.59);note.rotation.z=(i-1)*.08;sphere(.015,'#a9714c',-.92+i*.26,2.29+(i%2)*.1,-2.57);}
   const glass=texture(256,256,(c,w,h)=>{c.clearRect(0,0,w,h);c.fillStyle='#9ebcdb09';c.beginPath();c.moveTo(30,0);c.lineTo(80,0);c.lineTo(256,210);c.lineTo(256,255);c.fill();c.fillStyle='#d1ddeb16';for(let i=0;i<34;i++)c.fillRect((i*67)%w,(i*37)%h,1,5+(i%3)*2);});
   const reflection=new THREE.Mesh(new THREE.PlaneGeometry(2.55,3.35),new THREE.MeshBasicMaterial({map:glass,transparent:true,depthWrite:false}));reflection.position.set(2.005,1.895,-2.32);windowGroup.add(reflection);
 
@@ -251,16 +239,19 @@ export function createStudio({ canvas, stage, onSelect, onAction, reducedMotion,
   const targets={research:new THREE.Vector3(.02,1.96,-1.21),archive:new THREE.Vector3(-2.5,1.5,-2.1)};
   const raycaster=new THREE.Raycaster();const pointer=new THREE.Vector2();let pointerDown=null,animation=null,frame=0,running=true,active=null,multiTouch=false;
   const pointers=new Set();
-  let motionReduced=!!reducedMotion,language='en',playing=false,chairTurned=false,lampOn=true,lastFrame=performance.now();
+  let motionReduced=!!reducedMotion,language='en',playing=false,chairTurned=false,chairTurns=0,lampOn=true,lastFrame=performance.now();
   let albumOpen=false;const drawerOpen=[false,false,false],motion={chair:0,album:0,drawers:[0,0,0]};
   const actionNames={en:{album:'Open / close sketchbook',chair:'Click to turn 180° · drag to roll',drawer:'Open / close drawer',lamp:'Adjust the lamp',music:'Play / pause record'},zh:{album:'打开 / 合上插画册',chair:'点击转动 180° · 拖动滑行',drawer:'打开／收起抽屉',lamp:'调节台灯',music:'播放／暂停唱片'}};
   function interact(id){
     if(id==='music'){onAction?.('music');return;}
     if(id==='album'){albumOpen=!albumOpen;onAction?.('album',albumOpen);return;}
-    if(id==='chair'){chairTurned=!chairTurned;onAction?.('chair',chairTurned);}
+    if(id==='chair'){chairTurns++;chairTurned=chairTurns%2===1;onAction?.('chair',chairTurned);}
     else if(id.startsWith('drawer')){if(id==='drawer'){const open=!drawerOpen.some(Boolean);drawerOpen.fill(open);}else{const index=Number(id.split('-')[1]);drawerOpen[index]=!drawerOpen[index];}if(!drawerOpen[2])albumOpen=false;onAction?.('drawer',drawerOpen.some(Boolean));}
     else if(id==='lamp'){lampOn=!lampOn;bulb.material.emissiveIntensity=lampOn?3:.6;onAction?.('lamp',lampOn);}
   }
+  // Positive Y rotation is counterclockwise when viewed from above; never wrap the target angle.
+  const objectButtons=[...document.querySelectorAll('[data-scene-action]')];
+  const objectPosition=id=>id==='chair'?new THREE.Vector3(0,1.1,0).applyMatrix4(chair.matrixWorld):id==='drawer'?drawers[2].getWorldPosition(new THREE.Vector3()):platter.getWorldPosition(new THREE.Vector3());
   const labels=Object.fromEntries([...document.querySelectorAll('[data-object]')].map(el=>[el.dataset.object,el]));
   function resize(){const {width,height}=stage.getBoundingClientRect();renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();}
   const observer=new ResizeObserver(resize);observer.observe(stage);resize();
@@ -285,11 +276,12 @@ export function createStudio({ canvas, stage, onSelect, onAction, reducedMotion,
   function update(){if(!running)return;frame=requestAnimationFrame(update);const now=performance.now(),dt=Math.min((now-lastFrame)/1000,.1);lastFrame=now;if(animation){const t=Math.min((now-animation.start)/850,1),e=1-Math.pow(1-t,3);camera.position.lerpVectors(animation.p0,animation.p1,e);controls.target.lerpVectors(animation.t0,animation.t1,e);if(t===1)animation=null;}if(!chairDrag.dragging&&!chairDrag.blocking)controls.update();if(!motionReduced)dust.rotation.y=Math.sin(now*.00006)*.12;
     const before=chair.position.clone();chairDrag.update(dt);const moved=chair.position.clone().sub(before),travel=moved.length();
     if(travel>.00001&&!motionReduced){const heading=Math.atan2(moved.x,moved.z)-chair.rotation.y;for(const c of casters){const turn=Math.atan2(Math.sin(heading-c.swivel.rotation.y),Math.cos(heading-c.swivel.rotation.y));c.swivel.rotation.y+=turn*(1-Math.exp(-dt*20));c.wheelRig.rotation.x+=travel/.065;}}
-    const blend=motionReduced?1:1-Math.exp(-dt*7);motion.chair=THREE.MathUtils.lerp(motion.chair,chairTurned?1:0,blend);if(Math.abs(motion.chair-(chairTurned?1:0))<.0001)motion.chair=chairTurned?1:0;seatRig.rotation.y=motion.chair*Math.PI;const velocity=chairDrag.velocity.clone().applyAxisAngle(new THREE.Vector3(0,1,0),-chair.rotation.y-seatRig.rotation.y);seatRig.rotation.x=THREE.MathUtils.lerp(seatRig.rotation.x,motionReduced?0:THREE.MathUtils.clamp(-velocity.z*.016,-.045,.045),blend);seatRig.rotation.z=THREE.MathUtils.lerp(seatRig.rotation.z,motionReduced?0:THREE.MathUtils.clamp(velocity.x*.016,-.045,.045),blend);chairHalo.position.set(chair.position.x,.095,chair.position.z);
+    const blend=motionReduced?1:1-Math.exp(-dt*7);const chairTarget=chairTurns*Math.PI;motion.chair=THREE.MathUtils.lerp(motion.chair,chairTarget,blend);if(Math.abs(motion.chair-chairTarget)<.0001)motion.chair=chairTarget;seatRig.rotation.y=motion.chair;const velocity=chairDrag.velocity.clone().applyAxisAngle(new THREE.Vector3(0,1,0),-chair.rotation.y-seatRig.rotation.y);seatRig.rotation.x=THREE.MathUtils.lerp(seatRig.rotation.x,motionReduced?0:THREE.MathUtils.clamp(-velocity.z*.016,-.045,.045),blend);seatRig.rotation.z=THREE.MathUtils.lerp(seatRig.rotation.z,motionReduced?0:THREE.MathUtils.clamp(velocity.x*.016,-.045,.045),blend);chairHalo.position.set(chair.position.x,.095,chair.position.z);
     drawers.forEach((drawer,i)=>{motion.drawers[i]=THREE.MathUtils.lerp(motion.drawers[i],drawerOpen[i]?1:0,blend);drawer.position.z=.67+motion.drawers[i]*.94;});
     album.visible=motion.drawers[2]>.3;motion.album=THREE.MathUtils.lerp(motion.album,albumOpen?1:0,blend);albumCover.rotation.z=motion.album*2.35;deskClock.update(dt,getTime());updateLighting(dt);
     if(playing&&!motionReduced)platter.rotation.y-=dt*1.4;arm.rotation.y=playing?-.2:0;playerLED.material.emissiveIntensity=playing?1.5:.25;
     for(const [id,el] of Object.entries(labels)){const p=anchors[id].clone().project(camera),r=stage.getBoundingClientRect();el.hidden=p.z>1||p.x>1.1||p.x< -1.1||p.y>1.1||p.y< -1.1;if(!el.hidden){const half=el.offsetWidth/2+8;el.style.left=`${THREE.MathUtils.clamp((p.x*.5+.5)*r.width,half,r.width-half)}px`;el.style.top=`${(-p.y*.5+.5)*r.height}px`;}}
+    const bounds=stage.getBoundingClientRect();for(const el of objectButtons){const p=objectPosition(el.dataset.sceneAction).project(camera);el.style.left=`${THREE.MathUtils.clamp((p.x*.5+.5)*bounds.width,90,bounds.width-90)}px`;el.style.top=`${THREE.MathUtils.clamp((-p.y*.5+.5)*bounds.height,55,bounds.height-55)}px`;}
     cityView.update(camera);renderer.render(scene,camera);
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden){chairDrag.cancel();running=false;cancelAnimationFrame(frame);}else if(!running){running=true;update();}});
@@ -300,8 +292,8 @@ export function createStudio({ canvas, stage, onSelect, onAction, reducedMotion,
     setLanguage(value){language=value;tooltip.hidden=true;},setPlaying(value){playing=value;},
     setReducedMotion(value){motionReduced=value;deskClock.setReducedMotion(value);chairDrag.setReducedMotion(value);controls.enableDamping=!value;if(value&&animation){camera.position.copy(animation.p1);controls.target.copy(animation.t1);animation=null;}},
     diagnostics(){
-      const points={...targets,album:new THREE.Vector3(0,.05,0).applyMatrix4(album.matrixWorld),chair:new THREE.Vector3(0,1.1,0).applyMatrix4(chair.matrixWorld),drawer:drawers[2].getWorldPosition(new THREE.Vector3()),lamp:new THREE.Vector3(2.03,2.16,-1.63),music:platter.getWorldPosition(new THREE.Vector3()),clock:deskClock.group.getWorldPosition(new THREE.Vector3()),mug:mug.getWorldPosition(new THREE.Vector3()),mugHandle:mugHandle.getWorldPosition(new THREE.Vector3())};
-      return {version:10,lighting:{...lightTarget,blended:{...lightBlend},lampIntensity:lamp.intensity,windowIntensity:windowLight.intensity,ambientIntensity:ambient.intensity},clock:deskClock.diagnostics(),room:{windowBounds,deskSize:[4.35,1.65],tablePresent:false,deskPlantPresent:false,racketPresent:false,cartridgesPresent:false,shuttlecockPresent:false,speakers:speakers.map(g=>({position:g.getWorldPosition(new THREE.Vector3()).toArray(),front:new THREE.Vector3(0,0,1).applyQuaternion(g.getWorldQuaternion(new THREE.Quaternion())).toArray(),size:[.36,.55,.29]})),speakerListener:chairHome.toArray(),turntablePosition:stereo.getWorldPosition(new THREE.Vector3()).toArray(),mugHandleSide:'left'},city:cityView.diagnostics(),camera:camera.position.toArray(),target:controls.target.toArray(),distance:camera.position.distanceTo(controls.target),azimuth:THREE.MathUtils.radToDeg(controls.getAzimuthalAngle()),polar:THREE.MathUtils.radToDeg(controls.getPolarAngle()),limits:{azimuth:[-6,40],polar:[65,86],distance:[5,22]},wallColor:backWall.material.color.getHexString(),architecture:[[-3.5,3.7,-2.65],[3.5,3.7,-2.65],[-3.5,.15,-2.65],[3.5,.15,-2.65]].map(p=>new THREE.Vector3(...p).project(camera).toArray()),furniture:{albumVisible:album.visible,albumOpen,albumAngle:albumCover.rotation.z,chairLean:[seatRig.rotation.x,seatRig.rotation.z],chairTurned,chairAngle:seatRig.rotation.y,chairPosition:chair.position.toArray(),chairSelected:chairDrag.selected,chairDragging:chairDrag.dragging,chairBounds:chairDrag.bounds,chairPhysics:chairDrag.diagnostics(),casterAngles:casters.map(c=>c.swivel.rotation.y),casterRoll:casters[0].wheelRig.rotation.x,drawers:[...drawerOpen],drawerPositions:drawers.map(d=>d.position.z),lampOn,playing,platterRotation:platter.rotation.y},active,reducedMotion:motionReduced,controlsEnabled:controls.enabled,compact,objects:Object.keys(objects),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,webgl:renderer.capabilities.isWebGL2,animating:!!animation,objectPoints:Object.fromEntries(Object.entries(points).map(([id,p])=>{const q=p.clone().project(camera),r=canvas.getBoundingClientRect();return[id,{x:r.left+(q.x*.5+.5)*r.width,y:r.top+(-q.y*.5+.5)*r.height}];}))};
+      const points={...targets,album:new THREE.Vector3(0,.05,0).applyMatrix4(album.matrixWorld),chair:new THREE.Vector3(0,1.1,0).applyMatrix4(chair.matrixWorld),drawer:drawers[2].getWorldPosition(new THREE.Vector3()),lamp:new THREE.Vector3(2.03,2.16,-1.63),music:platter.getWorldPosition(new THREE.Vector3()),clock:deskClock.group.getWorldPosition(new THREE.Vector3())};
+      return {version:11,lighting:{...lightTarget,blended:{...lightBlend},lampIntensity:lamp.intensity,windowIntensity:windowLight.intensity,ambientIntensity:ambient.intensity},clock:deskClock.diagnostics(),room:{windowBounds,deskSize:[4.35,1.65],tablePresent:false,deskPlantPresent:false,racketPresent:false,cartridgesPresent:false,shuttlecockPresent:false,speakers:[],mugPresent:false,pinnedNotesPresent:false,turntablePosition:stereo.getWorldPosition(new THREE.Vector3()).toArray()},city:cityView.diagnostics(),camera:camera.position.toArray(),target:controls.target.toArray(),distance:camera.position.distanceTo(controls.target),azimuth:THREE.MathUtils.radToDeg(controls.getAzimuthalAngle()),polar:THREE.MathUtils.radToDeg(controls.getPolarAngle()),limits:{azimuth:[-6,40],polar:[65,86],distance:[5,22]},wallColor:backWall.material.color.getHexString(),architecture:[[-3.5,3.7,-2.65],[3.5,3.7,-2.65],[-3.5,.15,-2.65],[3.5,.15,-2.65]].map(p=>new THREE.Vector3(...p).project(camera).toArray()),furniture:{albumVisible:album.visible,albumOpen,albumAngle:albumCover.rotation.z,chairLean:[seatRig.rotation.x,seatRig.rotation.z],chairTurned,chairTurns,chairTarget:chairTurns*Math.PI,chairAngle:seatRig.rotation.y,chairPosition:chair.position.toArray(),chairSelected:chairDrag.selected,chairDragging:chairDrag.dragging,chairBounds:chairDrag.bounds,chairPhysics:chairDrag.diagnostics(),casterAngles:casters.map(c=>c.swivel.rotation.y),casterRoll:casters[0].wheelRig.rotation.x,drawers:[...drawerOpen],drawerPositions:drawers.map(d=>d.position.z),lampOn,playing,platterRotation:platter.rotation.y},active,reducedMotion:motionReduced,controlsEnabled:controls.enabled,compact,objects:Object.keys(objects),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,webgl:renderer.capabilities.isWebGL2,animating:!!animation,objectPoints:Object.fromEntries(Object.entries(points).map(([id,p])=>{const q=p.clone().project(camera),r=canvas.getBoundingClientRect();return[id,{x:r.left+(q.x*.5+.5)*r.width,y:r.top+(-q.y*.5+.5)*r.height}];}))};
     },
     dispose(){running=false;cancelAnimationFrame(frame);chairDrag.dispose();deskClock.dispose();cityView.dispose();observer.disconnect();controls.dispose();renderer.dispose();}
   };

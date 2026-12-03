@@ -43,8 +43,8 @@ export const publications=[
     "doi": "10.1080/15205436.2025.2546449",
     "url": "https://www.tandfonline.com/doi/full/10.1080/15205436.2025.2546449",
     "issueUrl": "https://www.tandfonline.com/toc/hmcs20/29/5",
-    "image": null,
-    "imageType": "journal-info",
+    "image": "./assets/mcs-journal-cover-2002.png",
+    "imageType": "journal-example",
     "abstractType": "summary",
     "abstract": "Using two waves of the China Health and Retirement Longitudinal Study (2018 and 2020), this study examined how WeChat use, cognitive function, and depressive symptoms predicted one another over time. WeChat use and cognitive function showed reciprocal associations, and both predicted fewer subsequent depressive symptoms. The association between WeChat use and fewer later depressive symptoms was statistically significant among older men but not among older women.",
     "abstractZh": "本研究使用中国健康与养老追踪调查（CHARLS）2018 年与 2020 年两轮数据，考察微信使用、认知功能与抑郁症状之间的纵向关系。微信使用与认知功能呈双向关联，二者均与随后较少的抑郁症状有关。微信使用与随后较少抑郁症状的关联在老年男性中具有统计显著性，在老年女性中未达到显著性；这本身不等于证明性别组间差异。"
