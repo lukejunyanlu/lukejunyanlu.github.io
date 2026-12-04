@@ -121,3 +121,7 @@ body{overflow-x:clip}
 
 /* Keep the face in view in the landscape woodland portrait. */
 .about-portrait img[src$="portrait-autumn.webp"]{object-position:13% 50%;transform:scale(1.28);transform-origin:40% 58%}
+
+/* Give the About destination a little more prominence. */
+.site-header #direct-nav .about-nav{font-size:15px;font-weight:750}
+@media(max-width:760px){.site-header #direct-nav .about-nav{font-size:clamp(12px,3.5vw,15px)}}
