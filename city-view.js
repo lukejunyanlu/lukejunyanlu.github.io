@@ -1,144 +1,127 @@
 import * as THREE from 'three';
 
-// An original Suzhou-inspired miniature city. No photograph or third-party
-// asset is shipped. An off-axis camera looks through the physical window from
-// the room camera's eye position, so depth layers show genuine parallax.
-export function createCityView({renderer,compact,bounds}){
-  const scene=new THREE.Scene(),eye=new THREE.PerspectiveCamera(40,1,.1,100);
-  const target=new THREE.WebGLRenderTarget(compact?384:768,compact?512:1024,{depthBuffer:true});
+// A low-poly lake diorama rendered through an off-axis window, not a backdrop.
+export function createCityView({renderer,compact,bounds}) {
+  const scene=new THREE.Scene(), eye=new THREE.PerspectiveCamera(40,1,.1,128);
+  const target=new THREE.WebGLRenderTarget(compact?256:448,compact?336:592,{depthBuffer:true});
   target.texture.colorSpace=THREE.SRGBColorSpace;
+  const palettes={
+    skyHigh:['#192b49','#789ebc','#676785'],skyLow:['#59677a','#e2cfb7','#d69880'],
+    haze:['#3b4f68','#a8bfc9','#9c8288'],lake:['#254653','#709da8','#686d81'],
+    ripple:['#52707a','#a3c3c3','#a68d8b'],shore:['#334c48','#779185','#686c63'],
+    garden:['#3c584f','#8d9c71','#747564'],leaf:['#365b58','#688477','#5e6d67'],
+    leafLight:['#4e6d60','#9da888','#828777'],stone:['#697477','#c9baa5','#b6a08c'],
+    roof:['#2b394a','#526268','#4a5061'],post:['#936951','#98674e','#a7745a'],
+    lantern:['#e8be80','#d5b993','#dfac86'],far:['#455971','#a1b1b8','#8b7c8e'],
+    mid:['#485f75','#92a3ab','#827383'],gate:['#687d8d','#a9bcc2','#9a8c98'],
+    trim:['#b7a580','#c7c2af','#c6a191'],hill:['#4b5b6d','#abb6b2','#9b8c91']
+  };
+  const materials=Object.fromEntries(Object.keys(palettes).map(key=>[key,new THREE.MeshBasicMaterial({color:palettes[key][0],toneMapped:false})]));
+  for(const k of ['roof','stone','garden','shore','gate']) materials[k].side=THREE.DoubleSide;
+  scene.fog=new THREE.Fog(palettes.haze[0],18,85);
+  const boxGeo=new THREE.BoxGeometry(1,1,1), leafGeo=new THREE.IcosahedronGeometry(1,0);
+  function mesh(g,key,x,y,z,sx=1,sy=1,sz=1){
+    const m=new THREE.Mesh(g,materials[key]);m.position.set(x,y,z);m.scale.set(sx,sy,sz);scene.add(m);return m;
+  }
+  const box=(x,y,z,w,h,d,key)=>mesh(boxGeo,key,x,y,z,w,h,d);
+  function flatPolygon(coords,y,key){
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(coords.flatMap(([x,z])=>[x,y,z]),3));
+    g.setIndex(THREE.ShapeUtils.triangulateShape(coords.map(([x,z])=>new THREE.Vector2(x,z)),[]).flat());
+    return mesh(g,key,0,0,0);
+  }
+  const skyCanvas=document.createElement('canvas');skyCanvas.width=4;skyCanvas.height=256;
+  const sky=skyCanvas.getContext('2d'),skyTexture=new THREE.CanvasTexture(skyCanvas);
+  skyTexture.colorSpace=THREE.SRGBColorSpace;scene.background=skyTexture;
+  const gardenStart=scene.children.length;
+  const lake=mesh(new THREE.PlaneGeometry(135,120),'lake',0,-.76,-31);
+  lake.rotation.x=-Math.PI/2;
+  flatPolygon([[-38,-3],[-38,-12],[-5,-11],[-1.6,-9.4],[.25,-8.1],[2.4,-7.8],[3.9,-7.3],[4.25,-6.55],[3.45,-5.1],[2.1,-4.3],[-1.2,-3.7]],-.43,'shore');
+  flatPolygon([[-30,-3.8],[-30,-10],[-4,-10],[-1.4,-8.75],[.5,-7.67],[2.5,-7.45],[3.57,-7],[3.82,-6.58],[3.14,-5.48],[1.87,-4.8],[-1.4,-4.15]],-.40,'garden');
+  flatPolygon([[5.2,-12],[6.8,-10],[10,-8],[54,-7],[54,-17],[14,-19],[9.1,-17],[6.1,-14.3]],-.47,'shore');
+  flatPolygon([[-50,-25],[-22,-22],[-5,-21],[3,-20.2],[15,-22],[50,-24],[50,-36],[-50,-35]],-.54,'shore');
+  const bankEnd=scene.children.length;
+  for(let i=0;i<46;i++){
+    const x=-27+i*1.34, z=-35-(i%4)*5, w=3.6+(i%5)*.7;
+    mesh(leafGeo,'hill',x,1.1+(i%4)*.18,z,w,1.9+(i%6)*.28,2.2);
+  }
+  for(let i=0;i<26;i++){
+    const x=-22+i*1.68, z=-24-(i%4)*2, h=1.1+(i*7%13)*.16;
+    box(x,.05+h/2,z,.43+(i%4)*.18,h,.65+(i%2)*.4,i%3===0?'mid':'far');
+  }
 
-  // Matched portrait views adapted from the approved high-angle Suzhou concept.
-  // Retain the procedural miniature until both plates are ready (or if either fails).
-  const postcardScene=new THREE.Scene(),postcardEye=new THREE.Camera();
-  const postcardUniforms={nightPlate:{value:null},dayPlate:{value:null},daylight:{value:0},twilight:{value:0},viewShift:{value:new THREE.Vector2()}};
-  const postcardGeometry=new THREE.PlaneGeometry(2,2);
-  const postcardMaterial=new THREE.ShaderMaterial({
-    uniforms:postcardUniforms,depthTest:false,depthWrite:false,toneMapped:false,
-    vertexShader:`
-      varying vec2 glassUV;
-      void main(){glassUV=uv;gl_Position=vec4(position.xy,0.,1.);}
-    `,
-    fragmentShader:`
-      uniform sampler2D nightPlate;
-      uniform sampler2D dayPlate;
-      uniform float daylight;
-      uniform float twilight;
-      uniform vec2 viewShift;
-      varying vec2 glassUV;
-      void main(){
-        // Nearby banks move farther than the skyline when the room camera moves.
-        float depth=1.-smoothstep(.22,.82,glassUV.y);
-        vec2 uv=(glassUV-.5)*.955+.5+viewShift*(.25+.75*depth);
-        uv=clamp(uv,vec2(.002),vec2(.998));
-        vec3 night=texture2D(nightPlate,uv).rgb;
-        vec3 day=texture2D(dayPlate,uv).rgb;
-        float transition=clamp(daylight+.24*twilight,0.,1.);
-        vec3 lit=mix(night,day,transition);
-        lit=mix(lit,lit*vec3(1.14,1.025,.94),twilight*.62);
-        gl_FragColor=vec4(lit,1.);
-        #include <colorspace_fragment>
-      }
-    `
-  });
-  const postcardMesh=new THREE.Mesh(postcardGeometry,postcardMaterial);
-  postcardMesh.frustumCulled=false;postcardScene.add(postcardMesh);
-  let disposed=false,postcardReady=false,plateCount=0,plateFailed=false;
-  const postcardTextures=[],postcardLoader=new THREE.TextureLoader();
-  for(const [key,file] of [['nightPlate','suzhou-window-night.webp'],['dayPlate','suzhou-window-day.webp']]){
-    postcardLoader.load(new URL('./'+file,import.meta.url).href,tex=>{
-      if(disposed||plateFailed){tex.dispose();return;}
-      tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;
-      postcardUniforms[key].value=tex;postcardTextures.push(tex);
-      if(++plateCount===2){postcardReady=true;dirty=true;}
-    },undefined,()=>{plateFailed=true;});
+  // The lake's few geometric highlights provide depth cues rather than a detailed reflection.
+  const shimmer=new THREE.InstancedMesh(boxGeo,materials.ripple,compact?42:72),dummy=new THREE.Object3D();
+  for(let i=0;i<shimmer.count;i++){
+    dummy.position.set(Math.sin(i*2.43)*14,-.749,-7.5-(i*1.93%14));
+    dummy.scale.set(.18+(i*7%11)*.13,.012,.045+(i%4)*.022);
+    dummy.updateMatrix();shimmer.setMatrixAt(i,dummy.matrix);
   }
-  const previous=new THREE.Vector3(Infinity,Infinity,Infinity),glints=[],materials=new Map();let renders=0,dirty=true,lightSignature='',lightState={day:0,night:1,twilight:0};const lines=[];
-  const material=(color)=>{if(!materials.has(color))materials.set(color,new THREE.MeshStandardMaterial({color,roughness:.9}));return materials.get(color);};
-  function block(x,y,z,w,h,d,color){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material(color));m.position.set(x,y,z);scene.add(m);return m;}
-  function glow(x,y,z,w,h,d,color='#cfba8e'){glints.push({x,y,z,w,h,d,color});}
-  function line(points,color='#9eaebd'){
-    const g=new THREE.BufferGeometry().setFromPoints(points.map(p=>new THREE.Vector3(...p)));
-    const m=new THREE.Line(g,new THREE.LineBasicMaterial({color}));scene.add(m);lines.push({material:m.material,base:new THREE.Color(color)});return m;
-  }
-  const skyCanvas=document.createElement('canvas');skyCanvas.width=256;skyCanvas.height=512;
-  const sky=skyCanvas.getContext('2d'),gradient=sky.createLinearGradient(0,0,0,512);
-  gradient.addColorStop(0,'#080f22');gradient.addColorStop(.65,'#1c2940');gradient.addColorStop(1,'#425052');sky.fillStyle=gradient;sky.fillRect(0,0,256,512);
-  const skyTexture=new THREE.CanvasTexture(skyCanvas);skyTexture.colorSpace=THREE.SRGBColorSpace;scene.background=skyTexture;
-  scene.fog=new THREE.Fog('#243647',18,65);
-  const ambient=new THREE.HemisphereLight('#bdcfe0','#334447',2.2);scene.add(ambient);const moonlight=new THREE.DirectionalLight('#b6cae3',2.5);moonlight.position.set(-8,12,8);scene.add(moonlight);
-  const moon=new THREE.Mesh(new THREE.CircleGeometry(.36,32),new THREE.MeshBasicMaterial({color:'#d9dfd9',fog:false}));moon.position.set(-6,8,-40);scene.add(moon);
+  shimmer.instanceMatrix.needsUpdate=true;scene.add(shimmer);
 
-  function tower(x,z,w,h,d,seed){
-    const y=.68,colors=['#253d4c','#304354','#2b3b48','#354b55'];block(x,y+h/2,z,w,h,d,colors[seed%4]);
-    block(x,y+h+.045,z,w*.88,.09,d*.88,'#3f525b');
-    const rows=compact?Math.ceil(h*4):Math.ceil(h*7),cols=Math.max(2,Math.floor(w*7));
-    for(let row=0;row<rows;row++)for(let col=0;col<cols;col++)if((row*13+col*7+seed)%5<3){
-      const yy=y+.12+row*(h-.2)/rows,xx=x-w*.43+col*w*.86/(cols-1);
-      glow(xx,yy,z+d/2+.008,w*.055,.025,.012,(row+col+seed)%4?'#cbb991':'#7eaebd');
-    }
-    for(let row=0;row<rows;row+=2)glow(x+w/2+.008,y+.13+row*(h-.2)/rows,z,.012,.021,d*.78,'#718e9b');
-    if(seed%3===0){glow(x-w*.48,y+h/2,z+d*.51,.014,h,.012,'#7b9ead');glow(x+w*.48,y+h/2,z+d*.51,.014,h,.012,'#7b9ead');}
+  // Suzhou cues: the Gate to the East silhouette and a garden pavilion on the near shore.
+  shimmer.position.y=.64;
+  const gateX=4.3,gateY=.08,gateZ=-20.3;
+  const arch=new THREE.Shape();
+  arch.moveTo(-1.02,0);arch.lineTo(-1.05,3.94);arch.quadraticCurveTo(0,4.18,1.05,3.94);
+  arch.lineTo(1.02,0);arch.lineTo(.50,0);arch.bezierCurveTo(.53,1.68,.49,2.87,0,3.06);
+  arch.bezierCurveTo(-.49,2.87,-.53,1.68,-.50,0);arch.closePath();
+  mesh(new THREE.ExtrudeGeometry(arch,{depth:.43,bevelEnabled:false,curveSegments:9}),'gate',gateX,gateY,gateZ);
+  for(const x of [-.91,.91])box(gateX+x,gateY+1.94,gateZ+.435,.038,3.86,.028,'trim');
+  const pavilionStart=scene.children.length;
+  const pavilionX=1.96,pavilionZ=-5.90;
+  box(pavilionX,-.32,pavilionZ,1.6,.16,1.12,'stone');
+  box(pavilionX+.17,-.365,pavilionZ+.81,.63,.085,.53,'stone');
+  for(const dx of [-.51,.51])for(const dz of [-.34,.34])box(pavilionX+dx,.11,pavilionZ+dz,.085,.75,.08,'post');
+  box(pavilionX,-.01,pavilionZ-.30,1.06,.095,.07,'post');
+  box(pavilionX,.415,pavilionZ,1.15,.10,.78,'post');
+  box(pavilionX,.24,pavilionZ+.33,.13,.17,.09,'lantern');
+  const roof=new THREE.BufferGeometry();
+  roof.setAttribute('position',new THREE.Float32BufferAttribute([
+    -.88,.49,.62, 0,.36,.61, .88,.49,.62, .88,.49,-.62, 0,.36,-.61, -.88,.49,-.62,
+    -.60,.61,.38, .60,.61,.38, .60,.61,-.38, -.60,.61,-.38, -.34,.91,0, .34,.91,0
+  ],3));
+  roof.setIndex([0,1,6,1,7,6,1,2,7,2,3,7,3,8,7,3,4,8,4,9,8,4,5,9,5,0,9,0,6,9,6,7,10,7,11,10,7,8,11,8,9,11,9,10,11,9,6,10]);
+  mesh(roof,'roof',pavilionX,0,pavilionZ);
+  box(pavilionX,.917,pavilionZ,.75,.044,.055,'roof');
+  function tree(x,z,size,i){
+    box(x,-.28+size*.38,z,.055*size,size*.81,.056*size,'post');
+    mesh(leafGeo,i%2?'leaf':'leafLight',x,-.25+size*.80,z,size*.46,size*.50,size*.38).rotation.y=i*.83;
+    if(i%3!==1)mesh(leafGeo,'leaf',x-size*.23,-.25+size*.66,z+size*.07,size*.34,size*.34,size*.32).rotation.y=i*.41;
   }
-  for(let i=0;i<19;i++)tower(-13+i*1.55,-25-(i%3)*2,.75+(i%4)*.17,1.5+(i*7%9)*.19,.8+(i%2)*.4,i+1);
-  for(const [x,z,w,h,d,seed] of [[-6.3,-12,1.1,2.5,.9,23],[-4.6,-16,1.2,3.1,1,24],[-3,-18,.8,2.8,.8,25],[3.5,-17,.9,2.7,.8,26],[5.4,-16,1.2,2.6,1.1,27],[7.3,-13,1,2.2,.8,28],[.6,-6.8,.82,1.45,.72,29],[3.55,-7.8,1,1.9,.85,30]])tower(x,z,w,h,d,seed);
+  for(const [i,[x,z,s]] of [[-1.3,-4.35,1.02],[-.7,-5.0,1.2],[.11,-5.48,.95],[.62,-5.62,.78],[1,-6.7,1.12],[1.4,-6.48,.68],[3.28,-6.8,1.12],[3.65,-6.62,.71],[2.8,-7.04,.60],[7.2,-12,1.4],[8.28,-11,1.15],[9.31,-10,1.42],[-2.0,-7.3,.82],[-3.0,-8,.91],[-4.36,-8.0,1.08]].entries())tree(x,z,s,i);
+  for(let i=0;i<12;i++)box(.05+i*.142,-.385,-5.11+Math.sin(i*.32)*.24,.127,.018,.19,'stone');
 
-  // A stylized Gate to the East: curved opening, blue facade, fine warm edges.
-  const gateX=1.7,gateY=.68,gateZ=-14;
-  const shape=new THREE.Shape();shape.moveTo(-1,0);shape.lineTo(-1.05,3.65);shape.quadraticCurveTo(0,3.82,1.05,3.65);shape.lineTo(1,0);shape.lineTo(.45,0);shape.bezierCurveTo(.5,1.4,.4,2.7,0,2.85);shape.bezierCurveTo(-.4,2.7,-.5,1.4,-.45,0);shape.closePath();
-  const gate=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:.5,bevelEnabled:false,curveSegments:20}),material('#21445a'));gate.position.set(gateX,gateY,gateZ);scene.add(gate);
-  const outline=shape.getPoints(45).map(p=>[gateX+p.x,gateY+p.y,gateZ+.515]);line(outline,'#d1c6a6');
-  for(let row=0;row<26;row++){
-    const y=.1+row*.137,gap=y<2.85?.49*Math.sqrt(Math.max(0,1-(y/2.85)**2)):0;
-    if(gap>0){const w=1.02-gap;glow(gateX-(1.02+gap)/2,gateY+y,gateZ+.52,w,.012,.012,row%3?'#6b93a7':'#c2c6b5');glow(gateX+(1.02+gap)/2,gateY+y,gateZ+.52,w,.012,.012,row%3?'#6b93a7':'#c2c6b5');}
-    else glow(gateX,gateY+y,gateZ+.52,2.05,.012,.012,row%3?'#6b93a7':'#c2c6b5');
+  for(const o of [...scene.children.slice(gardenStart,bankEnd), ...scene.children.slice(pavilionStart)]) o.position.y+=.64;
+  const previous=new THREE.Vector3(Infinity,Infinity,Infinity);
+  const features={near:[pavilionX,1.56,pavilionZ],gate:[gateX,4.18,gateZ],far:[.2,2.45,-38]};
+  let renders=0,dirty=true,signature='',lightState={day:0,night:1,twilight:0};
+  function setLighting(light){
+    const key=[light.day,light.night,light.twilight].map(v=>v.toFixed(2)).join(',');
+    if(key===signature)return;signature=key;lightState={...light};dirty=true;
+    const mix=([night,day,twilight])=>new THREE.Color(night).lerp(new THREE.Color(day),light.day).lerp(new THREE.Color(twilight),light.twilight*.86);
+    for(const [name,palette] of Object.entries(palettes)) materials[name].color.copy(mix(palette));
+    scene.fog.color.copy(mix(palettes.haze));
+    const gradient=sky.createLinearGradient(0,0,0,256);
+    gradient.addColorStop(0,'#'+mix(palettes.skyHigh).getHexString());
+    gradient.addColorStop(1,'#'+mix(palettes.skyLow).getHexString());
+    sky.fillStyle=gradient;sky.fillRect(0,0,4,256);skyTexture.needsUpdate=true;
   }
-  // A tapered distant tower and a small lakeside observation wheel.
-  for(let i=0;i<7;i++)block(5.4,.68+.68*i+.34,-24,.75-i*.055,.68,.7-i*.04,'#334a59');
-  line([[5.02,.7,-23.6],[5.25,5.36,-23.6],[5.55,5.36,-23.6],[5.78,.7,-23.6]],'#b7c4bc');
-  const crown=new THREE.Mesh(new THREE.TorusGeometry(.2,.025,5,24),new THREE.MeshBasicMaterial({color:'#dacfb5'}));crown.position.set(5.4,5.5,-24);crown.scale.y=1.5;scene.add(crown);
-  const wheel=new THREE.Mesh(new THREE.TorusGeometry(.65,.018,5,40),new THREE.MeshBasicMaterial({color:'#75bbc5'}));wheel.position.set(4.1,1.55,-17);scene.add(wheel);
-  for(let i=0;i<12;i++){const a=i*Math.PI/6;line([[4.1,1.55,-17],[4.1+Math.sin(a)*.65,1.55+Math.cos(a)*.65,-17]],'#516f87');}
-  line([[3.8,.68,-17],[4.1,1.55,-17],[4.4,.68,-17]],'#b8b9a3');
-
-  const water=new THREE.Mesh(new THREE.PlaneGeometry(65,65),new THREE.MeshBasicMaterial({color:'#122938'}));water.rotation.x=-Math.PI/2;water.position.set(0,.64,-16);scene.add(water);
-  // Irregular horizontal streaks are original geometry, viewed in perspective.
-  for(let i=0;i<(compact?75:150);i++){
-    const z=-3.5-(i*1.71%22),x=Math.sin(i*2.17)*11,w=.08+(i%7)*.055;
-    glow(x,.65,z,w,.004,.022,i%4?'#274854':'#3c646a');
-  }
-  for(let i=0;i<34;i++){const z=-5.5-i*.23,x=gateX+Math.sin(i*2.13)*.5;glow(x,.656,z,.25+(i%4)*.19,.004,.035,i%3?'#53665d':'#8d8465');}
-  for(let i=0;i<24;i++)glow(-8+i*.65,.71,-19,.12,.035,.06,i%3?'#b09972':'#8caeb4');
-  const instanced=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial({color:'#ffffff'}),glints.length),matrix=new THREE.Matrix4(),quaternion=new THREE.Quaternion(),color=new THREE.Color();
-  glints.forEach((v,i)=>{matrix.compose(new THREE.Vector3(v.x,v.y,v.z),quaternion,new THREE.Vector3(v.w,v.h,v.d));instanced.setMatrixAt(i,matrix);instanced.setColorAt(i,color.set(v.color));});scene.add(instanced);
-  const skyline=new THREE.Group();for(const o of [...scene.children])if(o.isMesh||o.isLine)skyline.add(o);skyline.scale.y=.65;skyline.position.y=-.8;scene.add(skyline);
-  const features={near:[.6,2.1*.65-.8,-6.8],gate:[gateX,3.2*.65-.8,gateZ],far:[5.4,4.7*.65-.8,-24]};
-  const colorMix=(night,day,dusk,l)=>new THREE.Color(night).lerp(new THREE.Color(day),l.day).lerp(new THREE.Color(dusk),l.twilight*.78);
-  function setLighting(l){const signature=[l.day,l.night,l.twilight].map(v=>v.toFixed(3)).join(',');if(signature===lightSignature)return;lightSignature=signature;lightState={...l};dirty=true;
-    const gradient=sky.createLinearGradient(0,0,0,512);gradient.addColorStop(0,'#'+colorMix('#080f22','#77a7c4','#474b72',l).getHexString());gradient.addColorStop(.65,'#'+colorMix('#1c2940','#b8cdd3','#c18f83',l).getHexString());gradient.addColorStop(1,'#'+colorMix('#425052','#e2dfc6','#efba83',l).getHexString());sky.fillStyle=gradient;sky.fillRect(0,0,256,512);skyTexture.needsUpdate=true;
-    scene.fog.color.copy(colorMix('#243647','#bacbd0','#bb9e98',l));ambient.intensity=2.2+l.day*.6;moonlight.intensity=2.5+l.day;moonlight.color.copy(colorMix('#b6cae3','#fff1d9','#ffd0a0',l));moon.visible=l.night>.1;moon.material.color.set('#d9dfd9').multiplyScalar(l.night);water.material.color.copy(colorMix('#122938','#6995a5','#866c73',l));
-    for(const [base,mat] of materials)mat.color.set(base).lerp(new THREE.Color('#a4b4b8'),l.day*.3);instanced.material.color.setScalar(.2+.8*l.night+.35*l.twilight);for(const line of lines)line.material.color.copy(line.base).multiplyScalar(.5+.5*l.night);crown.material.color.set('#dacfb5').multiplyScalar(.5+.5*l.night);wheel.material.color.set('#75bbc5').multiplyScalar(.5+.5*l.night);
-  }
+  setLighting(lightState);
   function update(camera){
-    if(!dirty&&previous.distanceToSquared(camera.position)<1e-8)return;dirty=false;
-    previous.copy(camera.position);eye.position.copy(camera.position);eye.rotation.set(0,0,0);eye.updateMatrixWorld(true);
-    // Clip at the window plane so outside geometry cannot appear inside the room.
-    const d=Math.max(.2,eye.position.z-bounds.z),n=d+.005;
-    eye.projectionMatrix.makePerspective((bounds.left-eye.position.x)*n/d,(bounds.right-eye.position.x)*n/d,(bounds.top-eye.position.y)*n/d,(bounds.bottom-eye.position.y)*n/d,n,100);
+    if(!dirty&&previous.distanceToSquared(camera.position)<1e-7)return;
+    dirty=false;previous.copy(camera.position);
+    // Moderate the angular excursion to keep the scene readable at the ends of the orbit.
+    eye.position.set(.8+(camera.position.x-.8)*.40,2.75+(camera.position.y-2.75)*.73,camera.position.z);
+    eye.updateMatrixWorld(true);
+    const d=Math.max(.2,eye.position.z-bounds.z),n=d+.006;
+    eye.projectionMatrix.makePerspective((bounds.left-eye.position.x)*n/d,(bounds.right-eye.position.x)*n/d,(bounds.top-eye.position.y)*n/d,(bounds.bottom-eye.position.y)*n/d,n,128);
     eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
-
-    if(postcardReady){
-      const u=postcardUniforms;
-      u.daylight.value=lightState.day;u.twilight.value=lightState.twilight;
-      u.viewShift.value.set(THREE.MathUtils.clamp((camera.position.x-.85)*.008,-.052,.052),THREE.MathUtils.clamp((camera.position.y-2.75)*.012,-.032,.032));
-      const lastTarget=renderer.getRenderTarget();
-      renderer.setRenderTarget(target);renderer.render(postcardScene,postcardEye);renderer.setRenderTarget(lastTarget);
-      renders++;return;
-    }
-    const lastTarget=renderer.getRenderTarget();renderer.setRenderTarget(target);renderer.render(scene,eye);renderer.setRenderTarget(lastTarget);renders++;
+    const lastTarget=renderer.getRenderTarget();
+    renderer.setRenderTarget(target);renderer.render(scene,eye);renderer.setRenderTarget(lastTarget);renders++;
   }
   return {texture:target.texture,update,setLighting,
-    diagnostics(){return {method:postcardReady?'depth-weighted-suzhou-window':'off-axis-window-camera',illustration:postcardReady,lighting:{...lightState},renders,depths:[-6.8,-14,-24],features:Object.fromEntries(Object.entries(features).map(([k,v])=>{const p=new THREE.Vector3(...v).project(eye);return[k,{u:(p.x+1)/2,v:(p.y+1)/2}];})),geometryObjects:skyline.children.length,lightInstances:glints.length,resolution:[target.width,target.height]};},
-    dispose(){disposed=true;postcardGeometry.dispose();postcardMaterial.dispose();postcardTextures.forEach(tex=>tex.dispose());scene.traverse(o=>{o.geometry?.dispose();if(o.material){for(const m of Array.isArray(o.material)?o.material:[o.material])m.dispose();}});skyTexture.dispose();target.dispose();}
+    diagnostics(){return {method:'off-axis-low-poly-suzhou',lighting:{...lightState},renders,depths:[pavilionZ,gateZ,-38],features:Object.fromEntries(Object.entries(features).map(([k,v])=>{const p=new THREE.Vector3(...v).project(eye);return [k,{u:(p.x+1)/2,v:(p.y+1)/2}];})),resolution:[target.width,target.height]};},
+    dispose(){const geometries=new Set();scene.traverse(o=>{if(o.geometry)geometries.add(o.geometry);});geometries.forEach(g=>g.dispose());Object.values(materials).forEach(m=>m.dispose());skyTexture.dispose();target.dispose();}
   };
 }
