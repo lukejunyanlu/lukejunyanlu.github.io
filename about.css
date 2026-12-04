@@ -118,3 +118,6 @@ body{overflow-x:clip}
  .about-profile .about-email{font-size:15px}
 }
 @media(max-width:560px){.academic-news li{grid-template-columns:1fr;gap:.4rem}}
+
+/* Keep the face in view in the landscape woodland portrait. */
+.about-portrait img[src$="portrait-autumn.webp"]{object-position:13% 50%;transform:scale(1.28);transform-origin:40% 58%}
