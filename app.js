@@ -1,3 +1,4 @@
+import { createAlbum } from './album.js';
 import { renderNews, renderTeaching } from './updates.js';
 import { createAbout } from './about.js';
 import { academicMeta, renderPublications, renderCV, renderResearch } from './academic.js';
@@ -9,6 +10,8 @@ const media=matchMedia('(prefers-reduced-motion: reduce)');
 let lang='en',reduced=media.matches,studio=null,previousFocus=null,currentEntry=null,audioContext=null,gain=null,chairMode=false;
 const lightMode='live';
 const about=createAbout({onReturn:()=>studio?.reset()});
+const album=createAlbum({getLanguage:()=>lang,returnFocus:()=>$('#room-canvas').focus({preventScroll:true})});
+document.querySelectorAll('[data-open-album]').forEach(btn=>btn.addEventListener('click',()=>album.open(btn)));
 const sceneTime=()=>Date.now();
 const entryMeta=id=>({
  news:{title:t().newsLabel,kicker:lang==='zh'?'学术近况':'RECENT UPDATES'},
@@ -37,7 +40,7 @@ function closePanel(){if(panel.open){panel.close();restoreRoom();}}
 panel.addEventListener('close',restoreRoom);panel.addEventListener('cancel',e=>{e.preventDefault();closePanel();});
 panel.addEventListener('keydown',e=>{if(e.key!=='Tab')return;const items=[...panel.querySelectorAll('button:not([disabled]),a[href],summary,[tabindex="0"]')].filter(el=>!el.hidden&&el.offsetParent!==null&&el.tabIndex>=0),first=items[0],last=items.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}});
 panel.addEventListener('click',e=>{const r=panel.getBoundingClientRect();if(e.target===panel&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))closePanel();});
-function onRoomAction(id,value){if(id==='album'){announce(t().albumStatus);return;}if(id==='music'){toggleMusic();return;}if(id==='chairMode'){chairMode=value;syncChair();return;}if(id==='chairMoved'){announce(t().chairMoved);return;}roomState[id]=value;syncActions();announce(t()[id+'Status']);}
+function onRoomAction(id,value){if(id==='album'){album.open($('#room-canvas'));return;}if(id==='music'){toggleMusic();return;}if(id==='chairMode'){chairMode=value;syncChair();return;}if(id==='chairMoved'){announce(t().chairMoved);return;}roomState[id]=value;syncActions();announce(t()[id+'Status']);}
 document.querySelectorAll('[data-scene-action]').forEach(el=>{
  el.addEventListener('click',e=>studio?.interact(el.dataset.sceneAction,e.shiftKey?'left':'right'));
  if(el.dataset.sceneAction==='chair')el.addEventListener('keydown',e=>{const step={ArrowLeft:[-.18,0],ArrowRight:[.18,0],ArrowUp:[0,-.18],ArrowDown:[0,.18]}[e.key];if(step){e.preventDefault();studio?.moveChair(...step);}else if(e.key==='Home'){e.preventDefault();studio?.resetChair();}else if(e.key==='Escape'){e.preventDefault();studio?.setChairMode(false);$('#room-canvas').focus({preventScroll:true});}});

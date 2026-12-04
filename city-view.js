@@ -7,6 +7,52 @@ export function createCityView({renderer,compact,bounds}){
   const scene=new THREE.Scene(),eye=new THREE.PerspectiveCamera(40,1,.1,100);
   const target=new THREE.WebGLRenderTarget(compact?384:768,compact?512:1024,{depthBuffer:true});
   target.texture.colorSpace=THREE.SRGBColorSpace;
+
+  // Matched portrait views adapted from the approved high-angle Suzhou concept.
+  // Retain the procedural miniature until both plates are ready (or if either fails).
+  const postcardScene=new THREE.Scene(),postcardEye=new THREE.Camera();
+  const postcardUniforms={nightPlate:{value:null},dayPlate:{value:null},daylight:{value:0},twilight:{value:0},viewShift:{value:new THREE.Vector2()}};
+  const postcardGeometry=new THREE.PlaneGeometry(2,2);
+  const postcardMaterial=new THREE.ShaderMaterial({
+    uniforms:postcardUniforms,depthTest:false,depthWrite:false,toneMapped:false,
+    vertexShader:`
+      varying vec2 glassUV;
+      void main(){glassUV=uv;gl_Position=vec4(position.xy,0.,1.);}
+    `,
+    fragmentShader:`
+      uniform sampler2D nightPlate;
+      uniform sampler2D dayPlate;
+      uniform float daylight;
+      uniform float twilight;
+      uniform vec2 viewShift;
+      varying vec2 glassUV;
+      void main(){
+        // Nearby banks move farther than the skyline when the room camera moves.
+        float depth=1.-smoothstep(.22,.82,glassUV.y);
+        vec2 uv=(glassUV-.5)*.955+.5+viewShift*(.25+.75*depth);
+        uv=clamp(uv,vec2(.002),vec2(.998));
+        vec3 night=texture2D(nightPlate,uv).rgb;
+        vec3 day=texture2D(dayPlate,uv).rgb;
+        float transition=clamp(daylight+.24*twilight,0.,1.);
+        vec3 lit=mix(night,day,transition);
+        lit=mix(lit,lit*vec3(1.14,1.025,.94),twilight*.62);
+        gl_FragColor=vec4(lit,1.);
+        #include <colorspace_fragment>
+      }
+    `
+  });
+  const postcardMesh=new THREE.Mesh(postcardGeometry,postcardMaterial);
+  postcardMesh.frustumCulled=false;postcardScene.add(postcardMesh);
+  let disposed=false,postcardReady=false,plateCount=0,plateFailed=false;
+  const postcardTextures=[],postcardLoader=new THREE.TextureLoader();
+  for(const [key,file] of [['nightPlate','suzhou-window-night.webp'],['dayPlate','suzhou-window-day.webp']]){
+    postcardLoader.load(new URL('./'+file,import.meta.url).href,tex=>{
+      if(disposed||plateFailed){tex.dispose();return;}
+      tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;
+      postcardUniforms[key].value=tex;postcardTextures.push(tex);
+      if(++plateCount===2){postcardReady=true;dirty=true;}
+    },undefined,()=>{plateFailed=true;});
+  }
   const previous=new THREE.Vector3(Infinity,Infinity,Infinity),glints=[],materials=new Map();let renders=0,dirty=true,lightSignature='',lightState={day:0,night:1,twilight:0};const lines=[];
   const material=(color)=>{if(!materials.has(color))materials.set(color,new THREE.MeshStandardMaterial({color,roughness:.9}));return materials.get(color);};
   function block(x,y,z,w,h,d,color){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material(color));m.position.set(x,y,z);scene.add(m);return m;}
@@ -80,10 +126,19 @@ export function createCityView({renderer,compact,bounds}){
     const d=Math.max(.2,eye.position.z-bounds.z),n=d+.005;
     eye.projectionMatrix.makePerspective((bounds.left-eye.position.x)*n/d,(bounds.right-eye.position.x)*n/d,(bounds.top-eye.position.y)*n/d,(bounds.bottom-eye.position.y)*n/d,n,100);
     eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
+
+    if(postcardReady){
+      const u=postcardUniforms;
+      u.daylight.value=lightState.day;u.twilight.value=lightState.twilight;
+      u.viewShift.value.set(THREE.MathUtils.clamp((camera.position.x-.85)*.008,-.052,.052),THREE.MathUtils.clamp((camera.position.y-2.75)*.012,-.032,.032));
+      const lastTarget=renderer.getRenderTarget();
+      renderer.setRenderTarget(target);renderer.render(postcardScene,postcardEye);renderer.setRenderTarget(lastTarget);
+      renders++;return;
+    }
     const lastTarget=renderer.getRenderTarget();renderer.setRenderTarget(target);renderer.render(scene,eye);renderer.setRenderTarget(lastTarget);renders++;
   }
   return {texture:target.texture,update,setLighting,
-    diagnostics(){return {method:'off-axis-window-camera',lighting:{...lightState},renders,depths:[-6.8,-14,-24],features:Object.fromEntries(Object.entries(features).map(([k,v])=>{const p=new THREE.Vector3(...v).project(eye);return[k,{u:(p.x+1)/2,v:(p.y+1)/2}];})),geometryObjects:skyline.children.length,lightInstances:glints.length,resolution:[target.width,target.height]};},
-    dispose(){scene.traverse(o=>{o.geometry?.dispose();if(o.material){for(const m of Array.isArray(o.material)?o.material:[o.material])m.dispose();}});skyTexture.dispose();target.dispose();}
+    diagnostics(){return {method:postcardReady?'depth-weighted-suzhou-window':'off-axis-window-camera',illustration:postcardReady,lighting:{...lightState},renders,depths:[-6.8,-14,-24],features:Object.fromEntries(Object.entries(features).map(([k,v])=>{const p=new THREE.Vector3(...v).project(eye);return[k,{u:(p.x+1)/2,v:(p.y+1)/2}];})),geometryObjects:skyline.children.length,lightInstances:glints.length,resolution:[target.width,target.height]};},
+    dispose(){disposed=true;postcardGeometry.dispose();postcardMaterial.dispose();postcardTextures.forEach(tex=>tex.dispose());scene.traverse(o=>{o.geometry?.dispose();if(o.material){for(const m of Array.isArray(o.material)?o.material:[o.material])m.dispose();}});skyTexture.dispose();target.dispose();}
   };
 }

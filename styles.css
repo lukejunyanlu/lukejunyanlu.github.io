@@ -125,3 +125,6 @@ body{background:radial-gradient(ellipse at 65% 35%,#61756d45,transparent 70%),li
 .scene-object-key:focus-visible{opacity:1;pointer-events:auto;outline:3px solid #f1ca7c;outline-offset:3px}
 @media(max-width:760px){.brand-name{font-size:11.5px;max-width:190px}.brand{gap:7px}}
 @media(max-width:360px){.brand-name{max-width:150px;font-size:11px}}
+.hotspot .hotspot-text,.hotspot:hover .hotspot-text,.hotspot:focus-visible .hotspot-text{font-size:13px;padding:8px 11px}
+.hotspot .hotspot-dot{width:31px;height:31px;font-size:11px}
+@media(max-width:760px){.hotspot .hotspot-text,.hotspot:hover .hotspot-text,.hotspot:focus-visible .hotspot-text{font-size:11px;padding:7px 7px}.hotspot .hotspot-dot{width:27px;height:27px;font-size:10px}}
