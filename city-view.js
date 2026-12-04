@@ -5,6 +5,63 @@ export function createCityView({renderer,compact,bounds}) {
   const scene=new THREE.Scene(), eye=new THREE.PerspectiveCamera(40,1,.1,128);
   const target=new THREE.WebGLRenderTarget(compact?256:448,compact?336:592,{depthBuffer:true});
   target.texture.colorSpace=THREE.SRGBColorSpace;
+  // The chosen overhead sketch is the primary view. Its composition is unchanged:
+  // sample the skyline, lake and close garden at different rates as the eye moves.
+  const sketchScene=new THREE.Scene(),sketchEye=new THREE.Camera();
+  const u={nightPlate:{value:null},dayPlate:{value:null},daylight:{value:0},twilight:{value:0},shift:{value:new THREE.Vector2()}};
+  const sketchMaterial=new THREE.ShaderMaterial({
+    uniforms:u,depthTest:false,depthWrite:false,toneMapped:false,
+    vertexShader:`
+      varying vec2 viewUv;
+      void main(){viewUv=uv;gl_Position=vec4(position.xy,0.,1.);}
+    `,
+    fragmentShader:`
+      varying vec2 viewUv;
+      uniform sampler2D nightPlate;
+      uniform sampler2D dayPlate;
+      uniform float daylight;
+      uniform float twilight;
+      uniform vec2 shift;
+      vec3 soften(sampler2D plate,vec2 uv){
+        vec3 center=texture2D(plate,uv).rgb;
+        vec2 px=vec2(1.6/672.,1.6/896.);
+        vec3 surrounding=(texture2D(plate,uv+vec2(px.x,0.)).rgb+
+                          texture2D(plate,uv-vec2(px.x,0.)).rgb+
+                          texture2D(plate,uv+vec2(0.,px.y)).rgb+
+                          texture2D(plate,uv-vec2(0.,px.y)).rgb)*.25;
+        return mix(center,surrounding,.41);
+      }
+      void main(){
+        // The right bank reaches farther up the image than the left foreground.
+        // Broad depth transitions keep the roof and water reflections from breaking at seams.
+        float bankReach=.53+.12*smoothstep(.55,.88,viewUv.x);
+        float nearDepth=1.-smoothstep(bankReach-.25,bankReach+.08,viewUv.y);
+        float lakeDepth=1.-smoothstep(.59,.80,viewUv.y);
+        float parallax=.23+.24*lakeDepth+.53*nearDepth;
+        vec2 uv=(viewUv-.5)*vec2(.868,.912)+.5+shift*parallax;
+        uv=clamp(uv,vec2(.006),vec2(.994));
+        vec3 color=mix(soften(nightPlate,uv),soften(dayPlate,uv),clamp(daylight+.23*twilight,0.,1.));
+        float luma=dot(color,vec3(.2126,.7152,.0722));
+        color=mix(color,vec3(luma),.058);
+        color=mix(color,color*vec3(1.11,1.014,.93),twilight*.67);
+        gl_FragColor=vec4(color,1.);
+        #include <colorspace_fragment>
+      }
+    `
+  });
+  const sketchGeometry=new THREE.PlaneGeometry(2,2);
+  const sketchMesh=new THREE.Mesh(sketchGeometry,sketchMaterial);
+  sketchMesh.frustumCulled=false;sketchScene.add(sketchMesh);
+  const loaded=[];let sketchReady=false,sketchFailed=false,disposed=false;
+  const loader=new THREE.TextureLoader();
+  for(const [name,path] of [['nightPlate','suzhou-window-night.webp'],['dayPlate','suzhou-window-day.webp']]){
+    loader.load(new URL('./'+path,import.meta.url).href,texture=>{
+      if(disposed||sketchFailed){texture.dispose();return;}
+      texture.colorSpace=THREE.SRGBColorSpace;u[name].value=texture;loaded.push(texture);
+      if(loaded.length===2){sketchReady=true;dirty=true;}
+    },undefined,()=>{sketchFailed=true;});
+  }
+
   const palettes={
     skyHigh:['#192b49','#789ebc','#676785'],skyLow:['#59677a','#e2cfb7','#d69880'],
     haze:['#3b4f68','#a8bfc9','#9c8288'],lake:['#254653','#709da8','#686d81'],
@@ -164,10 +221,19 @@ export function createCityView({renderer,compact,bounds}) {
     eye.projectionMatrix.makePerspective((bounds.left-eye.position.x)*n/d,(bounds.right-eye.position.x)*n/d,(bounds.top-eye.position.y)*n/d,(bounds.bottom-eye.position.y)*n/d,n,128);
     eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
     const lastTarget=renderer.getRenderTarget();
-    renderer.setRenderTarget(target);renderer.render(scene,eye);renderer.setRenderTarget(lastTarget);renders++;
+    renderer.setRenderTarget(target);
+    if(sketchReady){
+      u.daylight.value=lightState.day;u.twilight.value=lightState.twilight;
+      u.shift.value.set(
+        THREE.MathUtils.clamp((camera.position.x-.8)*.019,-.060,.060),
+        THREE.MathUtils.clamp((camera.position.y-2.75)*.022+(camera.position.z-8.3)*.0016,-.037,.037)
+      );
+      renderer.render(sketchScene,sketchEye);
+    }else renderer.render(scene,eye);
+    renderer.setRenderTarget(lastTarget);renders++;
   }
   return {texture:target.texture,update,setLighting,
-    diagnostics(){return {method:'off-axis-low-poly-suzhou',detail:'pavilion-ridges-lake-reflections',lighting:{...lightState},renders,depths:[pavilionZ,gateZ,-38],features:Object.fromEntries(Object.entries(features).map(([k,v])=>{const p=new THREE.Vector3(...v).project(eye);return [k,{u:(p.x+1)/2,v:(p.y+1)/2}];})),resolution:[target.width,target.height]};},
-    dispose(){const geometries=new Set();scene.traverse(o=>{if(o.geometry)geometries.add(o.geometry);});geometries.forEach(g=>g.dispose());Object.values(materials).forEach(m=>m.dispose());skyTexture.dispose();target.dispose();}
+    diagnostics(){return {method:sketchReady?'depth-layered-suzhou-sketch-a':'off-axis-low-poly-suzhou',illustration:sketchReady,viewShift:u.shift.value.toArray(),lighting:{...lightState},renders,depths:[pavilionZ,gateZ,-38],features:Object.fromEntries(Object.entries(features).map(([k,v])=>{const p=new THREE.Vector3(...v).project(eye);return [k,{u:(p.x+1)/2,v:(p.y+1)/2}];})),resolution:[target.width,target.height]};},
+    dispose(){disposed=true;sketchGeometry.dispose();sketchMaterial.dispose();loaded.forEach(t=>t.dispose());const geometries=new Set();scene.traverse(o=>{if(o.geometry)geometries.add(o.geometry);});geometries.forEach(g=>g.dispose());Object.values(materials).forEach(m=>m.dispose());skyTexture.dispose();target.dispose();}
   };
 }
