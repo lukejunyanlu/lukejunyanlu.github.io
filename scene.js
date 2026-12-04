@@ -175,6 +175,25 @@ export function createStudio({ canvas, stage, onSelect, onAction, reducedMotion,
   // The desk top is y=1.34; the clock feet extend .27 units below its center.
   deskClock.group.position.set(.85,1.34+.27*clockScale,-.30);desk.add(deskClock.group);
 
+  // A thin cloth-bound teaching notebook in front of the desk clock.
+  const teachingBook=new THREE.Group();
+  teachingBook.position.set(1.10,1.34,.47);teachingBook.rotation.y=-.09;desk.add(teachingBook);
+  box(.65,.018,.44,'#263c4b',0,.009,0,teachingBook);
+  box(.62,.042,.414,'#e9dabb',.008,.031,0,teachingBook);
+  box(.65,.018,.44,'#314e58',0,.061,0,teachingBook);
+  box(.033,.070,.44,'#273f49',-.314,.035,0,teachingBook);
+  const teachingCover=texture(480,325,(c,w,h)=>{
+    c.fillStyle='#304653';c.fillRect(0,0,w,h);
+    c.fillStyle='#293d4b';c.fillRect(0,0,35,h);
+    c.strokeStyle='#dfbe86';c.lineWidth=5;c.strokeRect(54,27,w-86,h-54);
+    c.fillStyle='#f5e2b6';c.font='700 64px sans-serif';c.textAlign='center';
+    c.fillText('Teaching',254,142);c.fillText('Notes',254,218);
+    c.fillStyle='#dfbe86';c.fillRect(212,255,84,4);
+  });
+  const teachingFace=planeTexture(.64,.437,teachingCover,0,.071,0,teachingBook);
+  teachingFace.rotation.x=-Math.PI/2;
+  interactive('teaching',teachingBook);
+
   // A worn rug and swivel chair create the front-to-back depth.
   box(3.3,.022,2.45,'#52677e',.25,.066,.55);
   for(const z of [-.58,1.66])box(3.12,.006,.034,'#b19291',.25,.082,z);
@@ -254,7 +273,7 @@ export function createStudio({ canvas, stage, onSelect, onAction, reducedMotion,
   const dust=new THREE.Points(motes,new THREE.PointsMaterial({color:'#e1c5bb',size:.018,transparent:true,opacity:.35,depthWrite:false}));scene.add(dust);
 
   const anchors={news:new THREE.Vector3(.02,2.6,-1.21),archive:new THREE.Vector3(-2.53,3.12,-2.15)};
-  const targets={news:new THREE.Vector3(.02,2.04,-1.211),research:new THREE.Vector3(.02,1.96,-1.21),archive:new THREE.Vector3(-2.5,1.5,-2.1)};
+  const targets={teaching:new THREE.Vector3(1.60,1.411,-.90),news:new THREE.Vector3(.02,2.04,-1.211),research:new THREE.Vector3(.02,1.96,-1.21),archive:new THREE.Vector3(-2.5,1.5,-2.1)};
   const raycaster=new THREE.Raycaster();const pointer=new THREE.Vector2();let pointerDown=null,animation=null,frame=0,running=true,active=null,multiTouch=false;
   const pointers=new Set();
   let motionReduced=!!reducedMotion,language='en',playing=false,chairTurned=false,chairTurns=0,lampOn=true,lastFrame=performance.now();
