@@ -14,7 +14,9 @@ export function createCityView({renderer,compact,bounds}) {
     roof:['#2b394a','#526268','#4a5061'],post:['#936951','#98674e','#a7745a'],
     lantern:['#e8be80','#d5b993','#dfac86'],far:['#455971','#a1b1b8','#8b7c8e'],
     mid:['#485f75','#92a3ab','#827383'],gate:['#687d8d','#a9bcc2','#9a8c98'],
-    trim:['#b7a580','#c7c2af','#c6a191'],hill:['#4b5b6d','#abb6b2','#9b8c91']
+    trim:['#b7a580','#c7c2af','#c6a191'],roofRidge:['#5d6570','#798786','#716b78'],
+    reed:['#4f695e','#a9a780','#837b66'],sill:['#d7a678','#94a8a8','#c59981'],
+    waterGold:['#826b58','#b8b9a2','#a98c7c'],hill:['#4b5b6d','#abb6b2','#9b8c91']
   };
   const materials=Object.fromEntries(Object.keys(palettes).map(key=>[key,new THREE.MeshBasicMaterial({color:palettes[key][0],toneMapped:false})]));
   for(const k of ['roof','stone','garden','shore','gate']) materials[k].side=THREE.DoubleSide;
@@ -24,6 +26,14 @@ export function createCityView({renderer,compact,bounds}) {
     const m=new THREE.Mesh(g,materials[key]);m.position.set(x,y,z);m.scale.set(sx,sy,sz);scene.add(m);return m;
   }
   const box=(x,y,z,w,h,d,key)=>mesh(boxGeo,key,x,y,z,w,h,d);
+  function repeatedBoxes(key,items){
+    const group=new THREE.InstancedMesh(boxGeo,materials[key],items.length),dummy=new THREE.Object3D();
+    items.forEach(([x,y,z,w,h,d,angle=0],i)=>{
+      dummy.position.set(x,y,z);dummy.rotation.set(0,angle,0);
+      dummy.scale.set(w,h,d);dummy.updateMatrix();group.setMatrixAt(i,dummy.matrix);
+    });
+    group.instanceMatrix.needsUpdate=true;scene.add(group);return group;
+  }
   function flatPolygon(coords,y,key){
     const g=new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(coords.flatMap(([x,z])=>[x,y,z]),3));
@@ -45,10 +55,18 @@ export function createCityView({renderer,compact,bounds}) {
     const x=-27+i*1.34, z=-35-(i%4)*5, w=3.6+(i%5)*.7;
     mesh(leafGeo,'hill',x,1.1+(i%4)*.18,z,w,1.9+(i%6)*.28,2.2);
   }
+  const distantWindows=[];
   for(let i=0;i<26;i++){
     const x=-22+i*1.68, z=-24-(i%4)*2, h=1.1+(i*7%13)*.16;
-    box(x,.05+h/2,z,.43+(i%4)*.18,h,.65+(i%2)*.4,i%3===0?'mid':'far');
+    const width=.43+(i%4)*.18,depth=.65+(i%2)*.4;
+    box(x,.05+h/2,z,width,h,depth,i%3===0?'mid':'far');
+    if(i%4!==0)box(x,.075+h,z,width*.70,.045,depth*.68,'mid');
+    if(i%3!==0) for(let row=0;row<3;row++) {
+      if((i+row)%5===0)continue;
+      distantWindows.push([x+(row%2-.5)*width*.42,.52+row*h*.21,z+depth/2+.008,width*.24,.047,.015]);
+    }
   }
+  repeatedBoxes('sill',distantWindows);
 
   // The lake's few geometric highlights provide depth cues rather than a detailed reflection.
   const shimmer=new THREE.InstancedMesh(boxGeo,materials.ripple,compact?42:72),dummy=new THREE.Object3D();
@@ -61,6 +79,13 @@ export function createCityView({renderer,compact,bounds}) {
 
   // Suzhou cues: the Gate to the East silhouette and a garden pavilion on the near shore.
   shimmer.position.y=.64;
+  // A few thin reflections, projected on the lake surface at real depths.
+  const lakeStreaks=[];
+  for(let i=0;i<23;i++){
+    const z=-8.4-i*.46,x=4.22+Math.sin(i*2.19)*(.55-i*.016);
+    lakeStreaks.push([x,-.105,z,.17+(i*7%9)*.083,.008,.038+(i%3)*.019]);
+  }
+  repeatedBoxes('waterGold',lakeStreaks);
   const gateX=4.3,gateY=.08,gateZ=-20.3;
   const arch=new THREE.Shape();
   arch.moveTo(-1.02,0);arch.lineTo(-1.05,3.94);arch.quadraticCurveTo(0,4.18,1.05,3.94);
@@ -83,7 +108,21 @@ export function createCityView({renderer,compact,bounds}) {
   ],3));
   roof.setIndex([0,1,6,1,7,6,1,2,7,2,3,7,3,8,7,3,4,8,4,9,8,4,5,9,5,0,9,0,6,9,6,7,10,7,11,10,7,8,11,8,9,11,9,10,11,9,6,10]);
   mesh(roof,'roof',pavilionX,0,pavilionZ);
-  box(pavilionX,.917,pavilionZ,.75,.044,.055,'roof');
+  box(pavilionX,.924,pavilionZ,.77,.039,.056,'roofRidge');
+  for(const side of [-1,1]){
+    const eave=new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-.89,.492,side*.62),new THREE.Vector3(-.46,.414,side*.615),
+      new THREE.Vector3(0,.373,side*.613),new THREE.Vector3(.49,.423,side*.617),
+      new THREE.Vector3(.89,.492,side*.62)
+    ]);
+    mesh(new THREE.TubeGeometry(eave,12,.018,5,false),'roofRidge',pavilionX,0,pavilionZ);
+  }
+  const rail=[];
+  for(const z of [-.37,.365]){
+    rail.push([pavilionX,.085,pavilionZ+z,1.06,.035,.044]);
+    for(const x of [-.29,-.11,.11,.29])rail.push([pavilionX+x,-.04,pavilionZ+z,.035,.24,.043]);
+  }
+  repeatedBoxes('post',rail);
   function tree(x,z,size,i){
     box(x,-.28+size*.38,z,.055*size,size*.81,.056*size,'post');
     mesh(leafGeo,i%2?'leaf':'leafLight',x,-.25+size*.80,z,size*.46,size*.50,size*.38).rotation.y=i*.83;
@@ -91,6 +130,13 @@ export function createCityView({renderer,compact,bounds}) {
   }
   for(const [i,[x,z,s]] of [[-1.3,-4.35,1.02],[-.7,-5.0,1.2],[.11,-5.48,.95],[.62,-5.62,.78],[1,-6.7,1.12],[1.4,-6.48,.68],[3.28,-6.8,1.12],[3.65,-6.62,.71],[2.8,-7.04,.60],[7.2,-12,1.4],[8.28,-11,1.15],[9.31,-10,1.42],[-2.0,-7.3,.82],[-3.0,-8,.91],[-4.36,-8.0,1.08]].entries())tree(x,z,s,i);
   for(let i=0;i<12;i++)box(.05+i*.142,-.385,-5.11+Math.sin(i*.32)*.24,.127,.018,.19,'stone');
+  const reeds=[],stones=[];
+  for(let i=0;i<15;i++){
+    const x=2.53+i*.096,z=-4.81-i*.103,h=.083+(i*7%9)*.018;
+    reeds.push([x,-.421+h*.5,z,.022,h,.026,i*.34]);
+    if(i%2===0) stones.push([x-.17,-.408,z-.08,.11+(i%3)*.035,.046,.076,i*.41]);
+  }
+  repeatedBoxes('reed',reeds);repeatedBoxes('stone',stones);
 
   for(const o of [...scene.children.slice(gardenStart,bankEnd), ...scene.children.slice(pavilionStart)]) o.position.y+=.64;
   const previous=new THREE.Vector3(Infinity,Infinity,Infinity);
@@ -121,7 +167,7 @@ export function createCityView({renderer,compact,bounds}) {
     renderer.setRenderTarget(target);renderer.render(scene,eye);renderer.setRenderTarget(lastTarget);renders++;
   }
   return {texture:target.texture,update,setLighting,
-    diagnostics(){return {method:'off-axis-low-poly-suzhou',lighting:{...lightState},renders,depths:[pavilionZ,gateZ,-38],features:Object.fromEntries(Object.entries(features).map(([k,v])=>{const p=new THREE.Vector3(...v).project(eye);return [k,{u:(p.x+1)/2,v:(p.y+1)/2}];})),resolution:[target.width,target.height]};},
+    diagnostics(){return {method:'off-axis-low-poly-suzhou',detail:'pavilion-ridges-lake-reflections',lighting:{...lightState},renders,depths:[pavilionZ,gateZ,-38],features:Object.fromEntries(Object.entries(features).map(([k,v])=>{const p=new THREE.Vector3(...v).project(eye);return [k,{u:(p.x+1)/2,v:(p.y+1)/2}];})),resolution:[target.width,target.height]};},
     dispose(){const geometries=new Set();scene.traverse(o=>{if(o.geometry)geometries.add(o.geometry);});geometries.forEach(g=>g.dispose());Object.values(materials).forEach(m=>m.dispose());skyTexture.dispose();target.dispose();}
   };
 }

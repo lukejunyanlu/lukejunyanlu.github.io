@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { createChairDrag } from './chair-drag.js';
-import { createCityView } from './city-view.js?v=18';
+import { createCityView } from './city-view.js?v=19';
 import { lightingAt } from './daylight.js';
 import { createFlipClock } from './flip-clock.js';
 
