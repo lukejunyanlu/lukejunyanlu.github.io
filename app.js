@@ -1,3 +1,4 @@
+import { renderNews, renderTeaching } from './updates.js';
 import { createAbout } from './about.js';
 import { academicMeta, renderPublications, renderCV, renderResearch } from './academic.js';
 import { lightingAt } from './daylight.js';
@@ -9,7 +10,10 @@ let lang='en',reduced=media.matches,studio=null,previousFocus=null,currentEntry=
 const lightMode='live';
 const about=createAbout({onReturn:()=>studio?.reset()});
 const sceneTime=()=>Date.now();
-const entryMeta=id=>academicMeta(id,lang);
+const entryMeta=id=>({
+ news:{title:t().newsLabel,kicker:lang==='zh'?'学术近况':'RECENT UPDATES'},
+ teaching:{title:t().teaching,kicker:lang==='zh'?'课程与角色':'COURSES & ROLES'}
+}[id]||academicMeta(id,lang));
 const roomState={chair:false,drawer:false,lamp:true};
 const t=()=>ui[lang];
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -26,8 +30,8 @@ $('#music-toggle').addEventListener('click',toggleMusic);audio.addEventListener(
 $('#music-volume').addEventListener('input',e=>{const value=Number(e.target.value)/100;if(gain)gain.gain.value=value;else audio.volume=value;$('#volume-output').textContent=`${e.target.value}%`;});
 media.addEventListener('change',e=>{reduced=e.matches;syncMotion();});
 
-function renderPanel(){const expanded=[...body.querySelectorAll('details[open][data-abstract]')].map(el=>el.dataset.abstract);const d=entryMeta(currentEntry);panel.classList.add('academic-panel');panel.querySelector('.content-tag').textContent=lang==='zh'?'JUNYAN LU · 学术书房':'JUNYAN LU · COMMUNICATION RESEARCH LAB';$('#panel-title').textContent=d.title;$('#panel-kicker').textContent=d.kicker;body.innerHTML=({research:renderResearch,publications:renderPublications,cv:renderCV})[currentEntry](lang);expanded.forEach(id=>body.querySelector('[data-abstract="'+id+'"]')?.setAttribute('open',''));}
-function openEntry(id,trigger){if(id==='archive')id='publications';if(!entryMeta(id))return;currentEntry=id;const focusTarget=trigger||document.activeElement;if(!panel.open||!panel.contains(focusTarget))previousFocus=focusTarget;renderPanel();document.body.classList.add('has-panel');studio?.focus(id==='research'?'research':'archive');if(!panel.open)panel.showModal();$('.panel-scroll').scrollTop=0;$('#close-panel').focus({preventScroll:true});announce(t().opened+' '+entryMeta(id).title);}
+function renderPanel(){const expanded=[...body.querySelectorAll('details[open][data-abstract]')].map(el=>el.dataset.abstract);const d=entryMeta(currentEntry);panel.classList.add('academic-panel');panel.querySelector('.content-tag').textContent=lang==='zh'?'JUNYAN LU · 学术书房':'JUNYAN LU · COMMUNICATION RESEARCH LAB';$('#panel-title').textContent=d.title;$('#panel-kicker').textContent=d.kicker;body.innerHTML=({research:renderResearch,publications:renderPublications,cv:renderCV,news:renderNews,teaching:renderTeaching})[currentEntry](lang);expanded.forEach(id=>body.querySelector('[data-abstract="'+id+'"]')?.setAttribute('open',''));}
+function openEntry(id,trigger){if(id==='archive')id='publications';if(!entryMeta(id))return;currentEntry=id;const focusTarget=trigger||document.activeElement;if(!panel.open||!panel.contains(focusTarget))previousFocus=focusTarget;renderPanel();document.body.classList.add('has-panel');studio?.focus(id==='research'||id==='news'?id:'archive');if(!panel.open)panel.showModal();$('.panel-scroll').scrollTop=0;$('#close-panel').focus({preventScroll:true});announce(t().opened+' '+entryMeta(id).title);}
 function restoreRoom(){if(!currentEntry)return;currentEntry=null;document.body.classList.remove('has-panel');studio?.reset();previousFocus?.focus({preventScroll:true});announce(t().roomStatus);}
 function closePanel(){if(panel.open){panel.close();restoreRoom();}}
 panel.addEventListener('close',restoreRoom);panel.addEventListener('cancel',e=>{e.preventDefault();closePanel();});

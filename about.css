@@ -93,3 +93,28 @@ body{overflow-x:clip}
 
 .studio-scroll-track{overflow-x:clip;overflow-y:visible}
 
+
+/* V14: compact two-line identity, adjacent teaching and About links. */
+.site-header .brand-name{font-family:"Nunito","Avenir Next Rounded","Arial Rounded MT Bold","Segoe UI",sans-serif;font-weight:750;font-size:clamp(18px,1.58vw,26px);line-height:1.08;letter-spacing:.005em}
+.site-header .brand-name>span{display:block}
+.site-header .brand-name>span:first-child{color:#efd1a3;font-size:.78em;margin-bottom:.15em}
+.site-header #direct-nav{margin-left:auto;margin-right:clamp(14px,3.2vw,48px);gap:clamp(14px,2.25vw,32px);align-items:center}
+.site-header #direct-nav .about-nav{color:inherit;font-size:13px;letter-spacing:.6px;padding:0 2px;border-bottom:0}
+.site-header #direct-nav .about-nav:hover,.site-header #direct-nav .about-nav[aria-current="location"]{color:#efd1a3}
+.about-profile .about-email{font-size:16px;margin-top:6px;min-height:0;line-height:1.4;padding:5px 0;max-width:100%;overflow-wrap:anywhere}
+#about-bio a{color:#f1d6a5;text-decoration:underline;text-underline-offset:3px}
+.academic-news,.teaching-courses{list-style:none;margin:0;padding:0}
+.academic-news li{display:grid;grid-template-columns:8.2rem minmax(0,1fr);gap:1rem;padding:1rem 0;border-bottom:1px solid #c6d3cc30}
+.academic-news time,.teaching-courses strong{font-weight:650;color:#ead2a6}
+.academic-news p{margin:0;line-height:1.6}
+.academic-news a{color:#efcea1;text-decoration:underline;text-underline-offset:.18em}
+.teaching-lead{margin:0 0 .4rem}
+.teaching-courses li{display:grid;gap:.3rem;padding:1rem 0;border-bottom:1px solid #c6d3cc30}
+.teaching-courses li>span{color:#c3ceca}
+@media(max-width:760px){
+ .site-header .brand-name{font-size:clamp(16px,4.25vw,23px);max-width:78vw}
+ .site-header #direct-nav{margin:0;justify-content:space-between;gap:4px}
+ .site-header #direct-nav button,.site-header #direct-nav .about-nav{font-size:clamp(10px,3vw,13px);letter-spacing:0;padding:0 2px;min-height:44px}
+ .about-profile .about-email{font-size:15px}
+}
+@media(max-width:560px){.academic-news li{grid-template-columns:1fr;gap:.4rem}}
