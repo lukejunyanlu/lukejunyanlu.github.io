@@ -2,12 +2,12 @@ import * as THREE from 'three';
 
 // The approved campus illustration is the dusk plate. Independent depth
 // bands and light grades preserve registration in every time of day.
-export function createCampusView({renderer,compact,bounds}) {
+export function createCampusView({renderer,compact,bounds,controls}) {
   const target=new THREE.WebGLRenderTarget(compact?352:608,compact?464:800,{depthBuffer:false});
   target.texture.colorSpace=THREE.SRGBColorSpace;
   const scene=new THREE.Scene(), eye=new THREE.Camera();
   const geometry=new THREE.PlaneGeometry(2,2), plate=new THREE.Texture();
-  const uniforms={plate:{value:plate},ready:{value:0},solar:{value:new THREE.Vector3(0,0,0)},offset:{value:new THREE.Vector2()},aperture:{value:new THREE.Vector2(.451,.756)}};
+  const uniforms={plate:{value:plate},ready:{value:0},solar:{value:new THREE.Vector3(0,0,0)},offset:{value:new THREE.Vector2()},aperture:{value:new THREE.Vector2(.451,.700)}};
   const material=new THREE.ShaderMaterial({
     uniforms,depthTest:false,depthWrite:false,toneMapped:false,
     vertexShader:`
@@ -72,6 +72,8 @@ export function createCampusView({renderer,compact,bounds}) {
   });
   const quad=new THREE.Mesh(geometry,material);quad.frustumCulled=false;scene.add(quad);
   const previous=new THREE.Vector3(Infinity,Infinity,Infinity), shift=uniforms.offset.value;
+  const homeAzimuth=controls.getAzimuthalAngle(),homePolar=controls.getPolarAngle();
+  let lastAzimuth=Infinity,lastPolar=Infinity;
   let image=null,disposed=false,dirty=true,renders=0,signature='',lighting={};
   new THREE.TextureLoader().load(new URL('./campus-panorama.webp',import.meta.url).href,texture=>{
     if(disposed){texture.dispose();return;}
@@ -84,26 +86,31 @@ export function createCampusView({renderer,compact,bounds}) {
     const morning=value.morning;
     uniforms.solar.value.set(value.day, value.night*(1-value.twilight*.62), morning*(.31+.69*value.twilight));
   }
+  function orbitFraction(angle,home,min,max){
+    return THREE.MathUtils.clamp((angle-home)/(angle<home?home-min:max-home),-1,1);
+  }
   function update(camera){
-    if(!dirty&&previous.distanceToSquared(camera.position)<1e-7)return;
-    dirty=false;previous.copy(camera.position);
-    const midX=(bounds.left+bounds.right)*.5,midY=(bounds.bottom+bounds.top)*.5;
+    const azimuth=controls.getAzimuthalAngle(),polar=controls.getPolarAngle();
+    if(!dirty&&previous.distanceToSquared(camera.position)<1e-7&&
+      Math.abs(azimuth-lastAzimuth)<1e-5&&Math.abs(polar-lastPolar)<1e-5)return;
+    dirty=false;previous.copy(camera.position);lastAzimuth=azimuth;lastPolar=polar;
     const distance=Math.max(4.8,camera.position.z-bounds.z),homeDistance=8.3-bounds.z;
-    const slopeX=(midX-camera.position.x)/distance-(midX-.8)/homeDistance;
-    const slopeY=(midY-camera.position.y)/distance-(midY-2.75)/homeDistance;
-    // Sample along the eye-to-window ray: a higher eye reveals more ground
-    // and a lower eye reveals more sky. Reserve vertical overscan so the
-    // top and bottom never smear or expose an edge, even at maximum zoom.
     const spread=THREE.MathUtils.clamp((homeDistance/distance-1)*.11,-.05,.068);
-    const height=.756+spread*.43;
-    const halfHeight=height*.5, edge=.012, centerY=.480;
-    const y=THREE.MathUtils.clamp(.130*Math.tanh(slopeY*10.5),edge+halfHeight-centerY,1-edge-halfHeight-centerY);
-    shift.set(.268*Math.tanh(slopeX*3.9),y);
-    uniforms.aperture.value.set(.451+spread,height);
+    const width=.451+spread,height=.700+spread*.43;
+    const edge=.012,cx=.507,cy=.480;
+    // Map the entire allowed orbit onto the usable image area rather than
+    // saturating a slope before the camera reaches an outer stop.
+    const u=-orbitFraction(azimuth,homeAzimuth,controls.minAzimuthAngle,controls.maxAzimuthAngle);
+    const v=orbitFraction(polar,homePolar,controls.minPolarAngle,controls.maxPolarAngle);
+    const xRoom=(u<0?cx:1-cx)-edge-width*.5;
+    const yRoom=(v<0?cy:1-cy)-edge-height*.5;
+    // .80 is the maximum horizontal depth weight in the shader.
+    shift.set(u*xRoom/.80,v*yRoom);
+    uniforms.aperture.value.set(width,height);
     const before=renderer.getRenderTarget();renderer.setRenderTarget(target);renderer.render(scene,eye);renderer.setRenderTarget(before);renders++;
   }
   return {texture:target.texture,setLighting,update,
-    diagnostics(){return {method:'ua-campus-wide-aperture',illustration:!!image,phase:lighting.phase,lighting:{...lighting},renders,viewShift:shift.toArray(),depthWeights:{nearTree:.34,campanile:.68,hall:.80},aperture:uniforms.aperture.value.toArray(),resolution:[target.width,target.height]};},
+    diagnostics(){return {method:'ua-campus-full-orbit',illustration:!!image,phase:lighting.phase,lighting:{...lighting},renders,viewShift:shift.toArray(),depthWeights:{nearTree:.34,campanile:.68,hall:.80},aperture:uniforms.aperture.value.toArray(),resolution:[target.width,target.height]};},
     dispose(){disposed=true;geometry.dispose();material.dispose();plate.dispose();image?.dispose();target.dispose();}
   };
 }
