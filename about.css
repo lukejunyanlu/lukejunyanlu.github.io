@@ -66,3 +66,30 @@ body{overflow-x:clip}
 .reduce-motion .studio-scroll-track #stage{transform:none;will-change:auto}
 .reduce-motion .about-section{transform:none;opacity:1;margin:0 auto;width:min(760px,100%);padding:100px 32px 60px}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* V13 identity and biography */
+.site-header .brand{margin:0;text-decoration:none;letter-spacing:0;color:#f6e5cd}
+.site-header .brand-name{font:500 clamp(20px,2vw,33px)/1.06 "Iowan Old Style","Palatino Linotype","Book Antiqua",Palatino,Georgia,serif;letter-spacing:-.025em;max-width:none}
+.site-header .about-nav{font-size:14px}
+.about-scroll-cue{min-height:52px;padding:0 23px;gap:13px;font-size:15px;white-space:nowrap;border-radius:28px}
+.studio .scene-help{bottom:131px}
+.about-profile{grid-template-columns:clamp(100px,10vw,142px) minmax(0,1fr)}
+.about-portrait{aspect-ratio:4/5}
+.about-portrait img{object-position:center 59%}
+#about-title{font-size:clamp(38px,4vw,58px)}
+.about-role{font-size:16px}
+.about-school{font-size:14px}
+.about-school a,.about-school-link{display:block;color:#ebcfa2;font-size:inherit;text-underline-offset:3px}
+.about-school-link{font-size:14px;margin-top:4px;overflow-wrap:anywhere}
+.about-intro{font-size:clamp(17px,1.22vw,19px);line-height:1.65;color:#e3e7dc}
+.about-intro p{margin:0 0 .95em}
+.about-intro strong{font-weight:650;color:#f2dfbc}
+.about-email,.about-return,.about-links button,.about-links a{font-size:15px}
+.about-section h3{font-size:17px;font-weight:620}
+.about-background li>span{font-size:13px}
+.about-background strong,.about-background p,.about-teaching p{font-size:15px}
+@media(max-width:1100px) and (min-width:761px){.site-header .brand-name{font-size:21px;max-width:285px}}
+@media(max-width:760px){.site-header .brand-name{font-size:clamp(17px,4.3vw,23px);max-width:53vw}.site-header .about-nav{font-size:12px}.about-profile{grid-template-columns:clamp(76px,24vw,110px) minmax(0,1fr);gap:15px}#about-title{font-size:37px}.about-role{font-size:15px}.about-school{font-size:13px}.about-intro{font-size:17px}.about-scroll-cue{font-size:14px}.about-background li{grid-template-columns:74px minmax(0,1fr);gap:12px}}
+
+.studio-scroll-track{overflow-x:clip;overflow-y:visible}
+

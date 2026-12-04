@@ -1,26 +1,22 @@
 import { createAbout } from './about.js';
 import { academicMeta, renderPublications, renderCV, renderResearch } from './academic.js';
-import { lightingAt, previewEpoch } from './daylight.js';
+import { lightingAt } from './daylight.js';
 import { ui } from './i18n.js';
-import { centralTimeParts } from './central-time.js';
 const $=s=>document.querySelector(s), panel=$('#content-panel'), body=$('#panel-body'), audio=$('#studio-audio');
 audio.volume=.35;
 const media=matchMedia('(prefers-reduced-motion: reduce)');
 let lang='en',reduced=media.matches,studio=null,previousFocus=null,currentEntry=null,audioContext=null,gain=null,chairMode=false;
-let lightMode='live',lightEpoch=null;
+const lightMode='live';
 const about=createAbout({onReturn:()=>studio?.reset()});
-const sceneTime=()=>lightEpoch??Date.now();
+const sceneTime=()=>Date.now();
 const entryMeta=id=>academicMeta(id,lang);
 const roomState={chair:false,drawer:false,lamp:true};
 const t=()=>ui[lang];
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function syncTime(){const p=centralTimeParts(sceneTime()),el=$('#central-time');el.dateTime=new Date(p.epoch).toISOString();el.textContent=(lang==='zh'?'美国中部 · ':'US Central · ')+p.display+' '+p.period+' '+p.zone;el.title='America/Chicago · '+p.date;syncLightStatus();}
-function syncLightStatus(){const l=lightingAt(sceneTime()),phase=({en:{day:'Daylight',dawn:'Dawn',dusk:'Dusk',night:'Night'},zh:{day:'白天',dawn:'黎明',dusk:'黄昏',night:'夜晚'}})[lang][l.phase];$('#light-status').textContent=(lightMode==='live'?(lang==='zh'?'实际时间':'Live time'):(lang==='zh'?'预览时刻':'Preview time'))+' · '+l.central.display+' '+l.central.period+' '+l.central.zone+' · '+phase;document.body.dataset.lightPhase=l.phase;}
-function setLightMode(value){lightMode=['predawn','noon','dusk','night'].includes(value)?value:'live';lightEpoch=previewEpoch(lightMode);$('#light-mode').value=lightMode;syncTime();}
-$('#light-mode').addEventListener('change',e=>setLightMode(e.target.value));$('#light-reset').addEventListener('click',()=>setLightMode('live'));
+function syncTime(){document.body.dataset.lightPhase=lightingAt(sceneTime()).phase;}
 setInterval(syncTime,1000);
 function announce(text){$('#status').textContent=text;}
-function syncMotion(){document.body.classList.toggle('reduce-motion',reduced);$('#motion-toggle').setAttribute('aria-pressed',String(reduced));$('#motion-toggle').textContent=reduced?t().motionOn:t().motion;studio?.setReducedMotion(reduced);}
+function syncMotion(){document.body.classList.toggle('reduce-motion',reduced);studio?.setReducedMotion(reduced);}
 function syncMusic(){const playing=!audio.paused;$('#music-symbol').textContent=playing?'Ⅱ':'▶';$('#music-label').textContent=playing?t().pauseMusic:t().playMusic;$('#music-toggle').setAttribute('aria-label',playing?t().pauseMusic:t().playMusic);$('#music-toggle').setAttribute('aria-pressed',String(playing));$('#music-status').textContent=playing?t().musicPlaying:t().musicPaused;document.body.classList.toggle('is-playing',playing);studio?.setPlaying(playing);syncActions();}
 function syncActions(){$('[data-scene-action="lamp"]').setAttribute('aria-pressed',String(roomState.lamp));$('[data-scene-action="drawer"]').setAttribute('aria-pressed',String(roomState.drawer));$('[data-scene-action="music"]').setAttribute('aria-pressed',String(!audio.paused));}
 function syncChair(){document.body.classList.toggle('moving-chair',chairMode);}
@@ -28,9 +24,9 @@ function applyLanguage(next){lang=next==='zh'?'zh':'en';document.documentElement
 async function toggleMusic(){try{if(!audio.paused){audio.pause();return;}if(!audioContext){const Context=window.AudioContext||window.webkitAudioContext;if(Context){audioContext=new Context();const source=audioContext.createMediaElementSource(audio);gain=audioContext.createGain();source.connect(gain);gain.connect(audioContext.destination);audio.volume=1;}}if(gain)gain.gain.value=Number($('#music-volume').value)/100;else audio.volume=Number($('#music-volume').value)/100;if(audioContext?.state==='suspended')await audioContext.resume();await audio.play();}catch(error){$('#music-status').textContent=t().musicError;console.warn('Audio playback:',error.message);}}
 $('#music-toggle').addEventListener('click',toggleMusic);audio.addEventListener('play',syncMusic);audio.addEventListener('pause',syncMusic);audio.addEventListener('error',()=>$('#music-status').textContent=t().musicError);
 $('#music-volume').addEventListener('input',e=>{const value=Number(e.target.value)/100;if(gain)gain.gain.value=value;else audio.volume=value;$('#volume-output').textContent=`${e.target.value}%`;});
-media.addEventListener('change',e=>{reduced=e.matches;syncMotion();});$('#motion-toggle').addEventListener('click',()=>{reduced=!reduced;syncMotion();announce(reduced?t().motionStatusOn:t().motionStatusOff);});
+media.addEventListener('change',e=>{reduced=e.matches;syncMotion();});
 
-function renderPanel(){const expanded=[...body.querySelectorAll('details[open][data-abstract]')].map(el=>el.dataset.abstract);const d=entryMeta(currentEntry);panel.classList.add('academic-panel');panel.querySelector('.content-tag').textContent=lang==='zh'?'JUNYAN LU · 学术书房':'JUNYAN LU · ACADEMIC STUDIO';$('#panel-title').textContent=d.title;$('#panel-kicker').textContent=d.kicker;body.innerHTML=({research:renderResearch,publications:renderPublications,cv:renderCV})[currentEntry](lang);expanded.forEach(id=>body.querySelector('[data-abstract="'+id+'"]')?.setAttribute('open',''));}
+function renderPanel(){const expanded=[...body.querySelectorAll('details[open][data-abstract]')].map(el=>el.dataset.abstract);const d=entryMeta(currentEntry);panel.classList.add('academic-panel');panel.querySelector('.content-tag').textContent=lang==='zh'?'JUNYAN LU · 学术书房':'JUNYAN LU · COMMUNICATION RESEARCH LAB';$('#panel-title').textContent=d.title;$('#panel-kicker').textContent=d.kicker;body.innerHTML=({research:renderResearch,publications:renderPublications,cv:renderCV})[currentEntry](lang);expanded.forEach(id=>body.querySelector('[data-abstract="'+id+'"]')?.setAttribute('open',''));}
 function openEntry(id,trigger){if(id==='archive')id='publications';if(!entryMeta(id))return;currentEntry=id;const focusTarget=trigger||document.activeElement;if(!panel.open||!panel.contains(focusTarget))previousFocus=focusTarget;renderPanel();document.body.classList.add('has-panel');studio?.focus(id==='research'?'research':'archive');if(!panel.open)panel.showModal();$('.panel-scroll').scrollTop=0;$('#close-panel').focus({preventScroll:true});announce(t().opened+' '+entryMeta(id).title);}
 function restoreRoom(){if(!currentEntry)return;currentEntry=null;document.body.classList.remove('has-panel');studio?.reset();previousFocus?.focus({preventScroll:true});announce(t().roomStatus);}
 function closePanel(){if(panel.open){panel.close();restoreRoom();}}

@@ -133,10 +133,23 @@ export function createStudio({ canvas, stage, onSelect, onAction, reducedMotion,
   box(1.02,.78,.67,'#baa991',0,.65,-.05,computer);
   box(.94,.72,.09,'#d2c0a5',0,.65,.307,computer);
   box(.77,.52,.025,'#373e49',0,.68,.362,computer);
+  // Academic news sourced from the public CV (November 2026), pp. 1–2.
+  const monitorNews=[
+    ['JUL','JCOM STUDY PUBLISHED'],
+    ['JUN','ICA TOP STUDENT PAPER'],
+    ['APR','SSCA TOP STUDENT PAPER']
+  ];
   const screen=texture(512,320,(c,w,h)=>{
-    c.fillStyle='#172c39';c.fillRect(0,0,w,h);c.fillStyle='#9fcec7';c.font='18px monospace';c.fillText('LUKE / RESEARCH LINES',30,38);
-    const pts=[[95,190],[260,100],[412,214]];c.strokeStyle='#5b8a8e';c.lineWidth=2;c.beginPath();pts.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.lineTo(...pts[0]);c.stroke();
-    pts.forEach((p,i)=>{c.fillStyle=['#d6a67a','#93afb5','#b7a1c6'][i];c.beginPath();c.arc(...p,13,0,7);c.fill();});c.fillStyle='#89aaa6';c.font='12px monospace';c.fillText('IDEAS ARE CONNECTED_',110,277);
+    c.fillStyle='#102526';c.fillRect(0,0,w,h);
+    c.fillStyle='#183837';c.fillRect(0,0,w,83);
+    c.fillStyle='#e9fff3';c.font='700 48px monospace';c.fillText('NEWS',24,58);
+    c.textAlign='right';c.fillStyle='#aae8c7';c.font='700 33px monospace';c.fillText('2026',w-24,57);c.textAlign='left';
+    monitorNews.forEach(([date,title],i)=>{
+      const y=140+i*70;
+      c.fillStyle='#a1f4c7';c.font='700 30px monospace';c.fillText(date,24,y);
+      c.fillStyle='#effbf0';c.font='700 27px monospace';c.fillText(title,114,y);
+      if(i<monitorNews.length-1){c.fillStyle='#5c978153';c.fillRect(24,y+23,w-48,2);}
+    });
     c.fillStyle='#ffffff05';for(let y=0;y<h;y+=4)c.fillRect(0,y,w,1);
   });
   planeTexture(.73,.46,screen,0,.68,.379,computer);
@@ -157,7 +170,10 @@ export function createStudio({ canvas, stage, onSelect, onAction, reducedMotion,
   const bulb=sphere(.09,'#ffe1a4',.89,2.04,-.2,lampModel,{emissive:'#ffb45c',emissiveIntensity:3});
   const lamp=new THREE.PointLight('#ffb363',7,5,2);lamp.position.set(2.03,2.03,-1.63);scene.add(lamp);
   const spot=new THREE.SpotLight('#ffc174',14,6,Math.PI/3,.75,1.4);spot.position.set(2.03,2.05,-1.63);spot.target.position.set(.7,.4,-1.1);spot.castShadow=!compact;spot.shadow.mapSize.set(1024,1024);spot.shadow.normalBias=.02;scene.add(spot,spot.target);interactive('lamp',lampModel);
-  const deskClock=createFlipClock({reducedMotion});deskClock.group.position.set(.85,1.61,-.30);desk.add(deskClock.group);
+  const deskClock=createFlipClock({reducedMotion}), clockScale=.85;
+  deskClock.group.scale.setScalar(clockScale);
+  // The desk top is y=1.34; the clock feet extend .27 units below its center.
+  deskClock.group.position.set(.85,1.34+.27*clockScale,-.30);desk.add(deskClock.group);
 
   // A worn rug and swivel chair create the front-to-back depth.
   box(3.3,.022,2.45,'#52677e',.25,.066,.55);
@@ -324,7 +340,7 @@ export function createStudio({ canvas, stage, onSelect, onAction, reducedMotion,
     setReducedMotion(value){motionReduced=value;deskClock.setReducedMotion(value);chairDrag.setReducedMotion(value);controls.enableDamping=!value;if(value&&animation){camera.position.copy(animation.p1);controls.target.copy(animation.t1);animation=null;}},
     diagnostics(){
       const points={...targets,album:new THREE.Vector3(0,.05,0).applyMatrix4(album.matrixWorld),chair:back.getWorldPosition(new THREE.Vector3()),drawer:drawers[2].getWorldPosition(new THREE.Vector3()),lamp:new THREE.Vector3(2.03,2.16,-1.63),music:platter.getWorldPosition(new THREE.Vector3()),clock:deskClock.group.getWorldPosition(new THREE.Vector3())};
-      return {version:12,lighting:{...lightTarget,blended:{...lightBlend},lampIntensity:lamp.intensity,windowIntensity:windowLight.intensity,ambientIntensity:ambient.intensity},clock:deskClock.diagnostics(),room:{windowBounds,deskSize:[4.35,1.65],tablePresent:false,deskPlantPresent:false,racketPresent:false,cartridgesPresent:false,shuttlecockPresent:false,speakers:[],mugPresent:false,pinnedNotesPresent:false,turntablePosition:stereo.getWorldPosition(new THREE.Vector3()).toArray()},city:cityView.diagnostics(),camera:camera.position.toArray(),target:controls.target.toArray(),distance:camera.position.distanceTo(controls.target),azimuth:THREE.MathUtils.radToDeg(controls.getAzimuthalAngle()),polar:THREE.MathUtils.radToDeg(controls.getPolarAngle()),limits:{azimuth:[-6,40],polar:[65,86],distance:[5,22]},wallColor:backWall.material.color.getHexString(),architecture:[[-3.5,3.7,-2.65],[3.5,3.7,-2.65],[-3.5,.15,-2.65],[3.5,.15,-2.65]].map(p=>new THREE.Vector3(...p).project(camera).toArray()),furniture:{albumVisible:album.visible,albumOpen,albumAngle:albumCover.rotation.z,chairLean:[seatRig.rotation.x,seatRig.rotation.z],chairTurned,chairTurns,chairTarget,chairRotation:{active:chairTurn?{...chairTurn}:null,queue:[...chairQueue]},chairBackScreen:{center:back.getWorldPosition(new THREE.Vector3()).project(camera).toArray(),corners:[[-.435,-.375,-.075],[.435,-.375,-.075],[-.435,.375,-.075],[.435,.375,-.075],[-.435,-.375,.075],[.435,-.375,.075],[-.435,.375,.075],[.435,.375,.075]].map(p=>new THREE.Vector3(...p).applyMatrix4(back.matrixWorld).project(camera).toArray())},chairAngle:seatRig.rotation.y,chairPosition:chair.position.toArray(),chairSelected:chairDrag.selected,chairDragging:chairDrag.dragging,chairBounds:chairDrag.bounds,chairPhysics:chairDrag.diagnostics(),casterAngles:casters.map(c=>c.swivel.rotation.y),casterRoll:casters[0].wheelRig.rotation.x,drawers:[...drawerOpen],drawerPositions:drawers.map(d=>d.position.z),lampOn,playing,platterRotation:platter.rotation.y},active,reducedMotion:motionReduced,controlsEnabled:controls.enabled,compact,objects:Object.keys(objects),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,webgl:renderer.capabilities.isWebGL2,animating:!!animation,objectPoints:Object.fromEntries(Object.entries(points).map(([id,p])=>{const q=p.clone().project(camera),r=canvas.getBoundingClientRect();return[id,{x:r.left+(q.x*.5+.5)*r.width,y:r.top+(-q.y*.5+.5)*r.height}];}))};
+      return {version:13,lighting:{...lightTarget,blended:{...lightBlend},lampIntensity:lamp.intensity,windowIntensity:windowLight.intensity,ambientIntensity:ambient.intensity},clock:{...deskClock.diagnostics(),modelScale:clockScale},monitor:{mode:'news',headlines:monitorNews.map(([month,title])=>({month,year:2026,title}))},room:{windowBounds,deskSize:[4.35,1.65],tablePresent:false,deskPlantPresent:false,racketPresent:false,cartridgesPresent:false,shuttlecockPresent:false,speakers:[],mugPresent:false,pinnedNotesPresent:false,turntablePosition:stereo.getWorldPosition(new THREE.Vector3()).toArray()},city:cityView.diagnostics(),camera:camera.position.toArray(),target:controls.target.toArray(),distance:camera.position.distanceTo(controls.target),azimuth:THREE.MathUtils.radToDeg(controls.getAzimuthalAngle()),polar:THREE.MathUtils.radToDeg(controls.getPolarAngle()),limits:{azimuth:[-6,40],polar:[65,86],distance:[5,22]},wallColor:backWall.material.color.getHexString(),architecture:[[-3.5,3.7,-2.65],[3.5,3.7,-2.65],[-3.5,.15,-2.65],[3.5,.15,-2.65]].map(p=>new THREE.Vector3(...p).project(camera).toArray()),furniture:{albumVisible:album.visible,albumOpen,albumAngle:albumCover.rotation.z,chairLean:[seatRig.rotation.x,seatRig.rotation.z],chairTurned,chairTurns,chairTarget,chairRotation:{active:chairTurn?{...chairTurn}:null,queue:[...chairQueue]},chairBackScreen:{center:back.getWorldPosition(new THREE.Vector3()).project(camera).toArray(),corners:[[-.435,-.375,-.075],[.435,-.375,-.075],[-.435,.375,-.075],[.435,.375,-.075],[-.435,-.375,.075],[.435,-.375,.075],[-.435,.375,.075],[.435,.375,.075]].map(p=>new THREE.Vector3(...p).applyMatrix4(back.matrixWorld).project(camera).toArray())},chairAngle:seatRig.rotation.y,chairPosition:chair.position.toArray(),chairSelected:chairDrag.selected,chairDragging:chairDrag.dragging,chairBounds:chairDrag.bounds,chairPhysics:chairDrag.diagnostics(),casterAngles:casters.map(c=>c.swivel.rotation.y),casterRoll:casters[0].wheelRig.rotation.x,drawers:[...drawerOpen],drawerPositions:drawers.map(d=>d.position.z),lampOn,playing,platterRotation:platter.rotation.y},active,reducedMotion:motionReduced,controlsEnabled:controls.enabled,compact,objects:Object.keys(objects),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,webgl:renderer.capabilities.isWebGL2,animating:!!animation,objectPoints:Object.fromEntries(Object.entries(points).map(([id,p])=>{const q=p.clone().project(camera),r=canvas.getBoundingClientRect();return[id,{x:r.left+(q.x*.5+.5)*r.width,y:r.top+(-q.y*.5+.5)*r.height}];}))};
     },
     dispose(){running=false;cancelAnimationFrame(frame);chairDrag.dispose();deskClock.dispose();cityView.dispose();observer.disconnect();controls.dispose();renderer.dispose();}
   };
