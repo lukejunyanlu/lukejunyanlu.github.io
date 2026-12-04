@@ -7,7 +7,7 @@ export function createCampusView({renderer,compact,bounds}) {
   target.texture.colorSpace=THREE.SRGBColorSpace;
   const scene=new THREE.Scene(), eye=new THREE.Camera();
   const geometry=new THREE.PlaneGeometry(2,2), plate=new THREE.Texture();
-  const uniforms={plate:{value:plate},ready:{value:0},solar:{value:new THREE.Vector3(0,0,0)},offset:{value:new THREE.Vector2()},aperture:{value:new THREE.Vector2(.451,.875)}};
+  const uniforms={plate:{value:plate},ready:{value:0},solar:{value:new THREE.Vector3(0,0,0)},offset:{value:new THREE.Vector2()},aperture:{value:new THREE.Vector2(.451,.756)}};
   const material=new THREE.ShaderMaterial({
     uniforms,depthTest:false,depthWrite:false,toneMapped:false,
     vertexShader:`
@@ -34,10 +34,13 @@ export function createCampusView({renderer,compact,bounds}) {
         return mix(distance,.68,tower);
       }
       void main(){
-        vec2 screen=vec2(.507,.467)+(frameUv-.5)*aperture;
-        vec2 uv=screen+offset*depth(screen);
-        uv=screen+offset*depth(uv);
-        uv=screen+offset*depth(uv);
+        // Vertical sampling follows the sightline as one continuous image.
+        // Only horizontal movement uses the depth map, so tall buildings
+        // do not bend or stretch as they cross the horizontal window rails.
+        vec2 screen=vec2(.507,.480+offset.y)+(frameUv-.5)*aperture;
+        vec2 uv=screen+vec2(offset.x*depth(screen),0.);
+        uv.x=screen.x+offset.x*depth(uv);
+        uv.x=screen.x+offset.x*depth(uv);
         uv=clamp(uv,.003,.997);
         vec3 c=mix(mix(vec3(.038,.054,.080),vec3(.091,.137,.224),frameUv.y),texture2D(plate,uv).rgb,ready);
         float luminance=dot(c,vec3(.2126,.7152,.0722));
@@ -88,11 +91,15 @@ export function createCampusView({renderer,compact,bounds}) {
     const distance=Math.max(4.8,camera.position.z-bounds.z),homeDistance=8.3-bounds.z;
     const slopeX=(midX-camera.position.x)/distance-(midX-.8)/homeDistance;
     const slopeY=(midY-camera.position.y)/distance-(midY-2.75)/homeDistance;
-    // A ray from the visitor's eye through the window centre reveals the
-    // opposite side of the panorama as they move sideways, even before zooming.
-    shift.set(.268*Math.tanh(slopeX*3.9),.065*Math.tanh(slopeY*5.4));
+    // Sample along the eye-to-window ray: a higher eye reveals more ground
+    // and a lower eye reveals more sky. Reserve vertical overscan so the
+    // top and bottom never smear or expose an edge, even at maximum zoom.
     const spread=THREE.MathUtils.clamp((homeDistance/distance-1)*.11,-.05,.068);
-    uniforms.aperture.value.set(.451+spread,.862+spread*.43);
+    const height=.756+spread*.43;
+    const halfHeight=height*.5, edge=.012, centerY=.480;
+    const y=THREE.MathUtils.clamp(.130*Math.tanh(slopeY*10.5),edge+halfHeight-centerY,1-edge-halfHeight-centerY);
+    shift.set(.268*Math.tanh(slopeX*3.9),y);
+    uniforms.aperture.value.set(.451+spread,height);
     const before=renderer.getRenderTarget();renderer.setRenderTarget(target);renderer.render(scene,eye);renderer.setRenderTarget(before);renders++;
   }
   return {texture:target.texture,setLighting,update,
