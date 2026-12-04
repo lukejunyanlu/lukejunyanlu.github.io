@@ -1,6 +1,6 @@
 import { createAlbum } from './album.js?v=18';
 import { renderNews, renderTeaching } from './updates.js';
-import { createAbout } from './about.js?v=18';
+import { createAbout } from './about.js?v=21';
 import { academicMeta, renderPublications, renderCV, renderResearch } from './academic.js';
 import { lightingAt } from './daylight.js';
 import { ui } from './i18n.js';
