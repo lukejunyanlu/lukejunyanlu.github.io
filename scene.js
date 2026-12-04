@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { createChairDrag } from './chair-drag.js';
-import { createCityView } from './city-view.js?v=20';
+import { createCampusView } from './campus-view.js';
 import { lightingAt } from './daylight.js';
 import { createFlipClock } from './flip-clock.js';
 
@@ -83,7 +83,7 @@ export function createStudio({ canvas, stage, onSelect, onAction, reducedMotion,
   const windowBounds={left:.73,right:3.28,bottom:.22,top:3.57,z:-2.51};
   const windowGroup=new THREE.Group();scene.add(windowGroup);
   box(2.65,3.45,.12,'#181e35',2.005,1.895,-2.59,windowGroup);
-  const cityView=createCityView({renderer,compact,bounds:windowBounds});
+  const cityView=createCampusView({renderer,compact});
   const cityWindow=new THREE.Mesh(new THREE.PlaneGeometry(2.55,3.35),new THREE.MeshBasicMaterial({map:cityView.texture,toneMapped:false}));cityWindow.position.set(2.005,1.895,-2.51);windowGroup.add(cityWindow);
   for(const x of [.66,3.35])box(.13,3.57,.22,'#77715e',x,1.895,-2.41,windowGroup);
   for(const y of [.15,3.64])box(2.82,.13,.24,'#77715e',2.005,y,-2.41,windowGroup);
@@ -353,7 +353,7 @@ export function createStudio({ canvas, stage, onSelect, onAction, reducedMotion,
   canvas.addEventListener('keydown',e=>{const actions={ArrowLeft:()=>orbit(-.13),ArrowRight:()=>orbit(.13),ArrowUp:()=>orbit(0,-.08),ArrowDown:()=>orbit(0,.08),'+':()=>zoom(.88),'=':()=>zoom(.88),'-':()=>zoom(1.12),Home:reset};if(actions[e.key]){e.preventDefault();actions[e.key]();}});
   let lightTarget=lightingAt(getTime()),lastLightEpoch=lightTarget.epoch;const lightBlend={day:lightTarget.day,night:lightTarget.night,twilight:lightTarget.twilight};
   const nightColor=new THREE.Color('#8e9fe4'),dayColor=new THREE.Color('#d8edf0'),duskColor=new THREE.Color('#ffc089'),lightColor=new THREE.Color();
-  function updateLighting(dt){const epoch=getTime();if(Math.abs(epoch-lastLightEpoch)>750){lightTarget=lightingAt(epoch);lastLightEpoch=epoch;}const blend=motionReduced?1:1-Math.exp(-dt*4);for(const k of ['day','night','twilight'])lightBlend[k]=THREE.MathUtils.lerp(lightBlend[k],lightTarget[k],blend);const {day,night,twilight}=lightBlend;ambient.intensity=1.25+day*.5;moon.intensity=.95+day*.75;fill.intensity=.65+day*.2;warmFill.intensity=4.2-day*2.6;monitorLight.intensity=1.15-day*.65;windowLight.intensity=1.2+day*8+twilight*3;lightColor.copy(nightColor).lerp(dayColor,day).lerp(duskColor,twilight*.68);windowLight.color.copy(lightColor);lamp.intensity=(7-day*3.7)*(lampOn?1:.18);spot.intensity=(14-day*7)*(lampOn?1:.15);cityView.setLighting({...lightBlend,phase:lightTarget.phase});}
+  function updateLighting(dt){const epoch=getTime();if(Math.abs(epoch-lastLightEpoch)>750){lightTarget=lightingAt(epoch);lastLightEpoch=epoch;}const blend=motionReduced?1:1-Math.exp(-dt*4);for(const k of ['day','night','twilight'])lightBlend[k]=THREE.MathUtils.lerp(lightBlend[k],lightTarget[k],blend);const {day,night,twilight}=lightBlend;ambient.intensity=1.25+day*.5;moon.intensity=.95+day*.75;fill.intensity=.65+day*.2;warmFill.intensity=4.2-day*2.6;monitorLight.intensity=1.15-day*.65;windowLight.intensity=1.2+day*8+twilight*3;lightColor.copy(nightColor).lerp(dayColor,day).lerp(duskColor,twilight*.68);windowLight.color.copy(lightColor);lamp.intensity=(7-day*3.7)*(lampOn?1:.18);spot.intensity=(14-day*7)*(lampOn?1:.15);cityView.setLighting({...lightBlend,phase:lightTarget.phase,morning:lightTarget.epoch<lightTarget.noon?1:0});}
   function update(){if(!running)return;frame=requestAnimationFrame(update);const now=performance.now(),dt=Math.min((now-lastFrame)/1000,.1);lastFrame=now;if(animation){const t=Math.min((now-animation.start)/850,1),e=1-Math.pow(1-t,3);camera.position.lerpVectors(animation.p0,animation.p1,e);controls.target.lerpVectors(animation.t0,animation.t1,e);if(t===1)animation=null;}if(!chairDrag.dragging&&!chairDrag.blocking)controls.update();if(!motionReduced)dust.rotation.y=Math.sin(now*.00006)*.12;
     const before=chair.position.clone();chairDrag.update(dt);const moved=chair.position.clone().sub(before),travel=moved.length();
     if(travel>.00001&&!motionReduced){const heading=Math.atan2(moved.x,moved.z)-chair.rotation.y;for(const c of casters){const turn=Math.atan2(Math.sin(heading-c.swivel.rotation.y),Math.cos(heading-c.swivel.rotation.y));c.swivel.rotation.y+=turn*(1-Math.exp(-dt*20));c.wheelRig.rotation.x+=travel/.065;}}
